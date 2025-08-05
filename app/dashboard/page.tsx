@@ -5,6 +5,7 @@ import AdminDashboard from "@/components/admin-dashboard"
 import TenantDashboard from "@/components/tenant-dashboard"
 import ClientDashboard from "@/components/client-dashboard"
 import SellerDashboard from "@/components/seller-dashboard"
+import ImpersonationWrapper from "@/components/impersonation-wrapper"
 
 export default async function Dashboard() {
   const supabase = createServerComponentClient({ cookies })
@@ -32,7 +33,11 @@ export default async function Dashboard() {
   const { data: regularUser } = await supabase.from("users").select("*").eq("email", user.email).single()
 
   if (adminUser) {
-    return <AdminDashboard user={adminUser} />
+    return (
+      <ImpersonationWrapper adminUser={adminUser}>
+        <AdminDashboard user={adminUser} />
+      </ImpersonationWrapper>
+    )
   } else if (sellerUser) {
     // É um vendedor ativo
     return <SellerDashboard user={{ id: user.id, email: user.email, name: sellerUser.nome }} />

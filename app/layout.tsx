@@ -1,31 +1,53 @@
-import type { Metadata } from 'next'
-import { GeistSans } from 'geist/font/sans'
-import { GeistMono } from 'geist/font/mono'
-import './globals.css'
+import type React from "react"
+import "./globals.css"
+import type { Metadata } from "next"
+import { Inter } from "next/font/google"
+import { ThemeProvider } from "@/components/theme-provider"
+import ImpersonationWrapper from "@/components/impersonation-wrapper"
+
+const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
-  generator: 'v0.dev',
+  title: "Lead Auto PRO - Sistema de Gestão IA",
+  description: "Sistema inteligente de gestão para concessionárias e vendedores de veículos com IA integrada",
+  keywords: "gestão, veículos, IA, concessionária, vendas, leads, automóveis",
+  authors: [{ name: "Lead Auto PRO" }],
+  creator: "Lead Auto PRO",
+  publisher: "Lead Auto PRO",
+  robots: "index, follow",
+  openGraph: {
+    title: "Lead Auto PRO - Sistema de Gestão IA",
+    description: "Sistema inteligente de gestão para concessionárias e vendedores de veículos com IA integrada",
+    type: "website",
+    locale: "pt_BR",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Lead Auto PRO - Sistema de Gestão IA",
+    description: "Sistema inteligente de gestão para concessionárias e vendedores de veículos com IA integrada",
+  },
+  viewport: "width=device-width, initial-scale=1",
+  themeColor: "#1e40af",
+    generator: 'v0.dev'
 }
 
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode
-}>) {
+}) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
-        <style>{`
-html {
-  font-family: ${GeistSans.style.fontFamily};
-  --font-sans: ${GeistSans.variable};
-  --font-mono: ${GeistMono.variable};
-}
-        `}</style>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="apple-touch-icon" href="/favicon.ico" />
+        <meta name="theme-color" content="#1e40af" />
       </head>
-      <body>{children}</body>
+      <body className={inter.className}>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+          <ImpersonationWrapper>{children}</ImpersonationWrapper>
+        </ThemeProvider>
+      </body>
     </html>
   )
 }
