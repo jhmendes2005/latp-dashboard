@@ -74,6 +74,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     const personality = componentsByType.personality || {}
     const dataCollection = componentsByType.data_collection || {}
     const toolsConfig = componentsByType.tools || {}
+    const vehicleTypes = componentsByType.vehicle_types || {}
 
     // Gerar data atual com dia da semana
     const now = new Date()
@@ -192,6 +193,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         endereço: business.address || "R. Prof. Ulisses Vieira, 894 - Vila Izabel, Curitiba - PR, 80320-090",
         date: dataAtual,
         horario_funcionamento: business.hours || "Segunda a sexta das 09:00 às 18:00 | Sábados das 09:00 às 13:00",
+        vehicle_types: vehicleTypes.types || "Carros de passeio, SUVs, Pick-ups, Hatches, Sedans",
+        vehicle_focus: vehicleTypes.focus || "Automóveis para uso pessoal, familiar e profissional",
       },
       personality: {
         tone:
@@ -232,7 +235,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "**PEDIDOS DE IMAGENS:** Ao receber um pedido de imagens, use a ferramenta 'send_images'. Se o cliente pedir imagens mais específicas (ex: interior, detalhes do motor), responda com a seguinte frase após enviar as imagens disponíveis: 'Estas são as imagens que tenho disponíveis no momento. Fique tranquilo, nosso consultor especialista irá te apresentar todos os detalhes e mais imagens do veículo.'",
         ],
         client_segmentation: [
-          "Foco exclusivo em automóveis de passeio, trabalho e para motoristas de aplicativos.",
+          `Foco em ${vehicleTypes.types || "automóveis de passeio, trabalho e para motoristas de aplicativos"}.`,
+          `Especialização: ${vehicleTypes.focus || "Veículos para uso pessoal, familiar e profissional"}.`,
           "Descartar outros tipos de veículos com redirecionamento educado.",
         ],
         conversation_flow: [

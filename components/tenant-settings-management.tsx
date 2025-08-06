@@ -27,6 +27,7 @@ import {
   RefreshCw,
   Copy,
   UserX,
+  Car,
 } from "lucide-react"
 import { toast } from "@/hooks/use-toast"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -95,6 +96,11 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
   const [business, setBusiness] = useState({
     address: "R. Prof. Ulisses Vieira, 894 - Vila Izabel, Curitiba - PR, 80320-090",
     hours: "Segunda a sexta das 09:00 às 18:00 | Sábados das 09:00 às 13:00",
+  })
+
+  const [vehicleTypes, setVehicleTypes] = useState({
+    types: "Carros de passeio, SUVs, Pick-ups, Hatches, Sedans",
+    focus: "Automóveis para uso pessoal, familiar e profissional",
   })
 
   const [dataCollection, setDataCollection] = useState<DataCollectionConfig>({
@@ -182,6 +188,9 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
               break
             case "business":
               setBusiness((prev) => ({ ...prev, ...content }))
+              break
+            case "vehicle_types":
+              setVehicleTypes((prev) => ({ ...prev, ...content }))
               break
             case "data_collection":
               setDataCollection((prev) => ({ ...prev, ...content }))
@@ -455,7 +464,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="identity" className="flex items-center gap-2">
             <User className="w-4 h-4" />
             Identidade
@@ -467,6 +476,10 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
           <TabsTrigger value="business" className="flex items-center gap-2">
             <Building className="w-4 h-4" />
             Negócio
+          </TabsTrigger>
+          <TabsTrigger value="vehicle-types" className="flex items-center gap-2">
+            <Car className="w-4 h-4" />
+            Veículos
           </TabsTrigger>
           <TabsTrigger value="data-collection" className="flex items-center gap-2">
             <Database className="w-4 h-4" />
@@ -600,6 +613,41 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
               <Button onClick={() => saveComponent("business", business)} disabled={saving} className="w-full">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Informações
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="vehicle-types" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Tipos de Veículos</CardTitle>
+              <CardDescription>Configure os tipos de veículos que sua empresa trabalha</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="vehicle-types">Tipos de Veículos</Label>
+                <Textarea
+                  id="vehicle-types"
+                  value={vehicleTypes.types}
+                  onChange={(e) => setVehicleTypes({ ...vehicleTypes, types: e.target.value })}
+                  placeholder="Ex: Carros de passeio, SUVs, Pick-ups, Hatches, Sedans, Motos..."
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="vehicle-focus">Foco do Negócio</Label>
+                <Textarea
+                  id="vehicle-focus"
+                  value={vehicleTypes.focus}
+                  onChange={(e) => setVehicleTypes({ ...vehicleTypes, focus: e.target.value })}
+                  placeholder="Ex: Automóveis para uso pessoal, familiar e profissional"
+                  rows={2}
+                />
+              </div>
+              <Button onClick={() => saveComponent("vehicle_types", vehicleTypes)} disabled={saving} className="w-full">
+                {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                Salvar Tipos de Veículos
               </Button>
             </CardContent>
           </Card>

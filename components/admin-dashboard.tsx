@@ -26,6 +26,7 @@ import UsersManagement from "@/components/users-management"
 import TenantsManagement from "@/components/tenants-management"
 import VehiclesManagement from "@/components/vehicles-management"
 import SellersManagement from "@/components/sellers-management"
+import AdminsManagement from "@/components/admins-management"
 
 interface AdminUser {
   id: string
@@ -250,12 +251,13 @@ export default function AdminDashboard({ user }: AdminDashboardProps) {
 
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="overview">Visão Geral</TabsTrigger>
             <TabsTrigger value="users">Usuários</TabsTrigger>
             <TabsTrigger value="tenants">Lojistas</TabsTrigger>
             <TabsTrigger value="vehicles">Veículos</TabsTrigger>
             <TabsTrigger value="sellers">Vendedores</TabsTrigger>
+            <TabsTrigger value="admins">Admins</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -424,6 +426,10 @@ export default function AdminDashboard({ user }: AdminDashboardProps) {
 
           <TabsContent value="sellers">
             <SellersManagement />
+          </TabsContent>
+
+          <TabsContent value="admins">
+            <AdminsManagement />
           </TabsContent>
         </Tabs>
       </main>

@@ -27,6 +27,7 @@ import {
   CheckCircle,
   Copy,
   ExternalLink,
+  Car,
 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
@@ -93,6 +94,11 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
     personalization: "Usar nome do cliente quando possível",
   })
 
+  const [vehicleTypesData, setVehicleTypesData] = useState({
+    types: "Carros de passeio, SUVs, Pick-ups, Hatches, Sedans",
+    focus: "Automóveis para uso pessoal, familiar e profissional",
+  })
+
   // URL da API pública
   const publicApiUrl = typeof window !== "undefined" ? `${window.location.origin}/api/prompt/${tenantId}` : ""
 
@@ -134,6 +140,7 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
     const newIdentityData = { ...identityData }
     const newBusinessData = { ...businessData }
     const newPersonalityData = { ...personalityData }
+    const newVehicleTypesData = { ...vehicleTypesData }
 
     components.forEach((comp) => {
       switch (comp.component_type) {
@@ -152,12 +159,18 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
             newPersonalityData[comp.component_key as keyof typeof newPersonalityData] = comp.component_value
           }
           break
+        case "vehicle_types":
+          if (comp.component_key in newVehicleTypesData) {
+            newVehicleTypesData[comp.component_key as keyof typeof newVehicleTypesData] = comp.component_value
+          }
+          break
       }
     })
 
     setIdentityData(newIdentityData)
     setBusinessData(newBusinessData)
     setPersonalityData(newPersonalityData)
+    setVehicleTypesData(newVehicleTypesData)
   }
 
   const saveComponent = async (componentType: string, componentKey: string, componentValue: string) => {
@@ -245,6 +258,28 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
       await loadData()
     } catch (err: any) {
       setError(`Erro ao salvar personalidade: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleVehicleTypesSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    setError("")
+    setSuccess("")
+
+    try {
+      const savePromises = Object.entries(vehicleTypesData).map(([key, value]) =>
+        saveComponent("vehicle_types", key, value),
+      )
+
+      await Promise.all(savePromises)
+
+      setSuccess("Tipos de veículos atualizados com sucesso!")
+      await loadData()
+    } catch (err: any) {
+      setError(`Erro ao salvar tipos de veículos: ${err.message}`)
     } finally {
       setLoading(false)
     }
@@ -404,7 +439,7 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
         <CardContent className="p-4">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
             <div className="overflow-x-auto">
-              <TabsList className="grid w-full grid-cols-5 min-w-max">
+              <TabsList className="grid w-full grid-cols-6 min-w-max">
                 <TabsTrigger value="identity" className="text-xs">
                   Identidade
                 </TabsTrigger>
@@ -413,6 +448,9 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
                 </TabsTrigger>
                 <TabsTrigger value="personality" className="text-xs">
                   Personalidade
+                </TabsTrigger>
+                <TabsTrigger value="vehicle-types" className="text-xs">
+                  Veículos
                 </TabsTrigger>
                 <TabsTrigger value="tools" className="text-xs">
                   Ferramentas
@@ -764,6 +802,74 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
               </div>
             </TabsContent>
 
+            {/* Tipos de Veículos */}
+            <TabsContent value="vehicle-types" className="space-y-4">
+              <div className="space-y-4">
+                <div className="flex items-center space-x-2">
+                  <Car className="w-4 h-4" />
+                  <h3 className="text-base font-medium">Tipos de Veículos</h3>
+                </div>
+                <p className="text-sm text-muted-foreground">Configure quais tipos de veículos sua empresa trabalha</p>
+
+                <form onSubmit={handleVehicleTypesSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="vehicle-types" className="text-sm">
+                      Tipos de Veículos que Trabalha *
+                    </Label>
+                    <Textarea
+                      id="vehicle-types"
+                      value={vehicleTypesData.types}
+                      onChange={(e) => setVehicleTypesData({ ...vehicleTypesData, types: e.target.value })}
+                      placeholder="Ex: Carros de passeio, SUVs, Pick-ups, Hatches, Sedans, Motos, Caminhões..."
+                      rows={3}
+                      required
+                      className="text-sm resize-y"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Liste os tipos de veículos que sua empresa comercializa
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="vehicle-focus" className="text-sm">
+                      Foco do Negócio
+                    </Label>
+                    <Textarea
+                      id="vehicle-focus"
+                      value={vehicleTypesData.focus}
+                      onChange={(e) => setVehicleTypesData({ ...vehicleTypesData, focus: e.target.value })}
+                      placeholder="Ex: Automóveis para uso pessoal, familiar e profissional"
+                      rows={2}
+                      className="text-sm resize-y"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Descreva o foco principal do seu negócio de veículos
+                    </p>
+                  </div>
+
+                  <div className="bg-green-50 p-3 rounded-lg border border-green-200">
+                    <h4 className="font-medium mb-2 text-green-900 text-sm">🚗 Como será usado:</h4>
+                    <ul className="text-xs text-green-800 space-y-1">
+                      <li>
+                        • <strong>Qualificação:</strong> A IA saberá quais tipos de veículos oferecer
+                      </li>
+                      <li>
+                        • <strong>Direcionamento:</strong> Clientes serão direcionados para veículos do seu portfólio
+                      </li>
+                      <li>
+                        • <strong>Rejeição educada:</strong> Veículos fora do escopo serão educadamente recusados
+                      </li>
+                    </ul>
+                  </div>
+
+                  <Button type="submit" disabled={loading} size="sm">
+                    <Save className="w-3 h-3 mr-2" />
+                    {loading ? "Salvando..." : "Salvar Tipos de Veículos"}
+                  </Button>
+                </form>
+              </div>
+            </TabsContent>
+
             {/* Ferramentas */}
             <TabsContent value="tools" className="space-y-4">
               <div className="space-y-4">
@@ -869,6 +975,15 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
                     </div>
 
                     <div className="bg-green-50 p-3 rounded-lg">
+                      <h4 className="font-medium mb-2 text-sm">🚗 Tipos de Veículos:</h4>
+                      <p className="text-xs break-words">
+                        <strong>Tipos:</strong> {generatedPrompt.context.vehicle_types || "Não configurado"}
+                        <br />
+                        <strong>Foco:</strong> {generatedPrompt.context.vehicle_focus || "Não configurado"}
+                      </p>
+                    </div>
+
+                    <div className="bg-yellow-50 p-3 rounded-lg">
                       <h4 className="font-medium mb-2 text-sm">🛠️ Ferramentas Habilitadas:</h4>
                       <div className="flex flex-wrap gap-1">
                         {generatedPrompt.tools && generatedPrompt.tools.length > 0 ? (
