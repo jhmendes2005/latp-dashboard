@@ -1,11 +1,11 @@
 "use client"
 
-import type React from "react"
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Dialog,
   DialogContent,
@@ -14,16 +14,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { Plus, Edit, Trash2, Eye, EyeOff } from 'lucide-react'
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Plus, Edit, Trash2, AlertTriangle, Shield } from "lucide-react"
 
 interface Admin {
   id: string
   email: string
   name: string
-  role: string
   active: boolean
   created_at: string
 }
@@ -31,15 +29,17 @@ interface Admin {
 export default function AdminsManagement() {
   const [admins, setAdmins] = useState<Admin[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
-  const [success, setSuccess] = useState("")
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingAdmin, setEditingAdmin] = useState<Admin | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
   const [formData, setFormData] = useState({
-    email: "",
     name: "",
+    email: "",
     password: "",
+    active: true,
   })
+  const [error, setError] = useState("")
+  const [searchTerm, setSearchTerm] = useState("")
 
   useEffect(() => {
     fetchAdmins()
@@ -47,17 +47,20 @@ export default function AdminsManagement() {
 
   const fetchAdmins = async () => {
     try {
-      setLoading(true)
       const response = await fetch("/api/admins")
-      const data = await response.json()
-
       if (response.ok) {
-        setAdmins(data)
-      } else {
-        setError(data.error || "Erro ao carregar administradores")
+        const responseText = await response.text()
+        if (!responseText.startsWith('<')) {
+          const data = JSON.parse(responseText)
+          setAdmins(Array.isArray(data) ? data : [])
+        } else {
+          console.warn("Resposta HTML recebida em vez de JSON")
+          setAdmins([])
+        }
       }
     } catch (err) {
-      setError("Erro ao carregar administradores")
+      console.error("Erro ao buscar administradores:", err)
+      setAdmins([])
     } finally {
       setLoading(false)
     }
@@ -66,218 +69,254 @@ export default function AdminsManagement() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
-    setSuccess("")
+
+    if (!formData.name.trim() || !formData.email.trim()) {
+      setError("Nome e email são obrigatórios")
+      return
+    }
+
+    if (!editingAdmin && !formData.password.trim()) {
+      setError("Senha é obrigatória para novos administradores")
+      return
+    }
 
     try {
-      const url = "/api/admins"
       const method = editingAdmin ? "PUT" : "POST"
-      const body = editingAdmin ? { id: editingAdmin.id, name: formData.name } : formData
+      const dataToSend = editingAdmin
+        ? {
+            ...formData,
+            id: editingAdmin.id,
+            // Só incluir senha se foi preenchida
+            ...(formData.password.trim() && { password: formData.password }),
+          }
+        : formData
 
-      const response = await fetch(url, {
+      const response = await fetch("/api/admins", {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(dataToSend),
       })
 
       const result = await response.json()
 
-      if (response.ok) {
-        setSuccess(editingAdmin ? "Administrador atualizado com sucesso!" : "Administrador criado com sucesso!")
-        setIsDialogOpen(false)
-        setEditingAdmin(null)
-        setFormData({ email: "", name: "", password: "" })
-        fetchAdmins()
-      } else {
-        setError(result.error || "Erro ao salvar administrador")
+      if (!response.ok) {
+        throw new Error(result.error || "Erro desconhecido")
       }
-    } catch (err) {
-      setError("Erro ao salvar administrador")
+
+      setIsDialogOpen(false)
+      setEditingAdmin(null)
+      setFormData({
+        name: "",
+        email: "",
+        password: "",
+        active: true,
+      })
+      fetchAdmins()
+    } catch (err: any) {
+      setError(err.message)
     }
   }
 
   const handleEdit = (admin: Admin) => {
     setEditingAdmin(admin)
     setFormData({
-      email: admin.email,
       name: admin.name,
-      password: "",
+      email: admin.email,
+      password: "", // Deixar vazio para edição
+      active: admin.active,
     })
     setIsDialogOpen(true)
   }
 
-  const handleDelete = async (adminId: string) => {
-    if (!confirm("Tem certeza que deseja desativar este administrador?")) {
-      return
-    }
+  const handleDelete = async (id: string) => {
+    if (confirm("Tem certeza que deseja excluir este administrador?")) {
+      try {
+        const response = await fetch(`/api/admins?id=${id}`, {
+          method: "DELETE",
+        })
 
-    try {
-      const response = await fetch(`/api/admins?id=${adminId}`, {
-        method: "DELETE",
-      })
+        if (!response.ok) {
+          const error = await response.json()
+          throw new Error(error.error)
+        }
 
-      const result = await response.json()
-
-      if (response.ok) {
-        setSuccess("Administrador desativado com sucesso!")
         fetchAdmins()
-      } else {
-        setError(result.error || "Erro ao desativar administrador")
+      } catch (err) {
+        console.error("Erro ao excluir administrador:", err)
       }
-    } catch (err) {
-      setError("Erro ao desativar administrador")
     }
   }
 
-  const openCreateDialog = () => {
+  const openNewAdminDialog = () => {
     setEditingAdmin(null)
-    setFormData({ email: "", name: "", password: "" })
+    setFormData({
+      name: "",
+      email: "",
+      password: "",
+      active: true,
+    })
     setIsDialogOpen(true)
   }
 
+  const filteredAdmins = admins.filter((admin) =>
+    admin.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    admin.email.toLowerCase().includes(searchTerm.toLowerCase())
+  )
+
   if (loading) {
-    return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="text-center">Carregando administradores...</div>
-        </CardContent>
-      </Card>
-    )
+    return <div>Carregando...</div>
   }
 
   return (
-    <div className="space-y-4">
-      {error && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert>
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="w-5 h-5" />
-                Gerenciar Administradores
-              </CardTitle>
-              <CardDescription>Gerencie os usuários administradores do sistema</CardDescription>
-            </div>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-              <DialogTrigger asChild>
-                <Button onClick={openCreateDialog}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Novo Admin
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>{editingAdmin ? "Editar Administrador" : "Novo Administrador"}</DialogTitle>
-                  <DialogDescription>
-                    {editingAdmin ? "Edite as informações do administrador" : "Crie um novo administrador no sistema"}
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      disabled={!!editingAdmin}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Nome</Label>
-                    <Input
-                      id="name"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  {!editingAdmin && (
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Senha</Label>
-                      <Input
-                        id="password"
-                        type="password"
-                        value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        required
-                      />
-                    </div>
-                  )}
-                  <div className="flex justify-end space-x-2">
-                    <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                      Cancelar
-                    </Button>
-                    <Button type="submit">{editingAdmin ? "Atualizar" : "Criar"}</Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+    <Card>
+      <CardHeader>
+        <div className="flex justify-between items-center">
+          <div>
+            <CardTitle>Gerenciamento de Administradores</CardTitle>
+            <CardDescription>Gerencie os administradores do sistema</CardDescription>
           </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Papel</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Criado em</TableHead>
-                <TableHead>Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {admins.map((admin) => (
-                <TableRow key={admin.id}>
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-blue-600" />
-                      {admin.name}
-                    </div>
-                  </TableCell>
-                  <TableCell>{admin.email}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{admin.role}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={admin.active ? "default" : "secondary"}>{admin.active ? "Ativo" : "Inativo"}</Badge>
-                  </TableCell>
-                  <TableCell>{new Date(admin.created_at).toLocaleDateString("pt-BR")}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center space-x-2">
-                      <Button variant="outline" size="sm" onClick={() => handleEdit(admin)}>
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      {admin.active && (
-                        <Button variant="outline" size="sm" onClick={() => handleDelete(admin.id)}>
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={openNewAdminDialog}>
+                <Plus className="w-4 h-4 mr-2" />
+                Novo Administrador
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>{editingAdmin ? "Editar Administrador" : "Novo Administrador"}</DialogTitle>
+                <DialogDescription>
+                  {editingAdmin ? "Edite as informações do administrador" : "Adicione um novo administrador ao sistema"}
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Nome *</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required
+                    placeholder="Nome completo"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email *</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                    placeholder="email@exemplo.com"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">
+                    Senha {editingAdmin ? "(deixe vazio para manter atual)" : "*"}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      required={!editingAdmin}
+                      placeholder={editingAdmin ? "Nova senha (opcional)" : "Senha"}
+                      className="pr-10"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
                       )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                    </Button>
+                  </div>
+                </div>
+                {error && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                <div className="flex justify-end space-x-2">
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                    Cancelar
+                  </Button>
+                  <Button type="submit">{editingAdmin ? "Salvar" : "Criar"}</Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {/* Filtro de pesquisa */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+          <div className="flex-1">
+            <Input
+              placeholder="Pesquisar por nome ou email..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="max-w-sm"
+            />
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => setSearchTerm("")}
+          >
+            Limpar
+          </Button>
+        </div>
 
-          {admins.length === 0 && (
-            <div className="text-center py-8 text-muted-foreground">Nenhum administrador encontrado</div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+        <div className="flex justify-between items-center mb-4">
+          <p className="text-sm text-muted-foreground">
+            Mostrando {filteredAdmins.length} de {admins.length} administradores
+          </p>
+        </div>
+
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nome</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Data de Criação</TableHead>
+              <TableHead>Ações</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredAdmins.map((admin) => (
+              <TableRow key={admin.id}>
+                <TableCell className="font-medium">{admin.name}</TableCell>
+                <TableCell>{admin.email}</TableCell>
+                <TableCell>
+                  <Badge variant={admin.active ? "default" : "secondary"}>
+                    {admin.active ? "Ativo" : "Inativo"}
+                  </Badge>
+                </TableCell>
+                <TableCell>{new Date(admin.created_at).toLocaleDateString("pt-BR")}</TableCell>
+                <TableCell>
+                  <div className="flex space-x-2">
+                    <Button variant="outline" size="sm" onClick={() => handleEdit(admin)}>
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleDelete(admin.id)}>
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
   )
 }

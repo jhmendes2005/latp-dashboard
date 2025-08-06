@@ -6,18 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  Users,
-  Building2,
-  Car,
-  UserCheck,
-  LogOut,
-  AlertTriangle,
-  TrendingUp,
-  TrendingDown,
-  Calendar,
-  BarChart3,
-} from "lucide-react"
+import { Users, Building2, Car, UserCheck, LogOut, AlertTriangle, TrendingUp, TrendingDown, Calendar, BarChart3 } from 'lucide-react'
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { useRouter } from "next/navigation"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -82,25 +71,71 @@ export default function AdminDashboard({ user }: AdminDashboardProps) {
   const fetchStats = async () => {
     try {
       const [usersRes, tenantsRes, vehiclesRes, sellersRes] = await Promise.all([
-        fetch("/api/users"),
-        fetch("/api/tenants"),
-        fetch("/api/vehicles"),
-        fetch("/api/sellers"),
+        fetch("/api/users").catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
+        fetch("/api/tenants").catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
+        fetch("/api/vehicles").catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
+        fetch("/api/sellers").catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
       ])
 
-      const users = await usersRes.json()
-      const tenants = await tenantsRes.json()
-      const vehicles = await vehiclesRes.json()
-      const sellers = await sellersRes.json()
+      let users = []
+      let tenants = []
+      let vehicles = []
+      let sellers = []
+
+      try {
+        if (usersRes.ok) {
+          const usersText = await usersRes.text()
+          users = usersText.startsWith('<') ? [] : JSON.parse(usersText)
+        }
+      } catch (e) {
+        console.warn("Erro ao processar usuários:", e)
+        users = []
+      }
+
+      try {
+        if (tenantsRes.ok) {
+          const tenantsText = await tenantsRes.text()
+          tenants = tenantsText.startsWith('<') ? [] : JSON.parse(tenantsText)
+        }
+      } catch (e) {
+        console.warn("Erro ao processar lojistas:", e)
+        tenants = []
+      }
+
+      try {
+        if (vehiclesRes.ok) {
+          const vehiclesText = await vehiclesRes.text()
+          vehicles = vehiclesText.startsWith('<') ? [] : JSON.parse(vehiclesText)
+        }
+      } catch (e) {
+        console.warn("Erro ao processar veículos:", e)
+        vehicles = []
+      }
+
+      try {
+        if (sellersRes.ok) {
+          const sellersText = await sellersRes.text()
+          sellers = sellersText.startsWith('<') ? [] : JSON.parse(sellersText)
+        }
+      } catch (e) {
+        console.warn("Erro ao processar vendedores:", e)
+        sellers = []
+      }
 
       setStats({
-        users: users?.length || 0,
-        tenants: tenants?.length || 0,
-        vehicles: vehicles?.length || 0,
-        sellers: sellers?.filter((s: any) => s.active)?.length || 0,
+        users: Array.isArray(users) ? users.length : 0,
+        tenants: Array.isArray(tenants) ? tenants.length : 0,
+        vehicles: Array.isArray(vehicles) ? vehicles.length : 0,
+        sellers: Array.isArray(sellers) ? sellers.filter((s: any) => s.active)?.length || 0 : 0,
       })
     } catch (error) {
       console.error("Erro ao buscar estatísticas:", error)
+      setStats({
+        users: 0,
+        tenants: 0,
+        vehicles: 0,
+        sellers: 0,
+      })
     }
   }
 
@@ -108,8 +143,11 @@ export default function AdminDashboard({ user }: AdminDashboardProps) {
     try {
       const response = await fetch("/api/clients/stats")
       if (response.ok) {
-        const data = await response.json()
-        setClientStats(data)
+        const responseText = await response.text()
+        if (!responseText.startsWith('<')) {
+          const data = JSON.parse(responseText)
+          setClientStats(data)
+        }
       }
     } catch (error) {
       console.error("Erro ao buscar estatísticas de clientes:", error)

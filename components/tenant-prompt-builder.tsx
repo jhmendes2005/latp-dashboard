@@ -11,24 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import {
-  Save,
-  Bot,
-  User,
-  Building2,
-  MessageSquare,
-  Settings,
-  Eye,
-  Wrench,
-  Database,
-  Phone,
-  ArrowRight,
-  AlertCircle,
-  CheckCircle,
-  Copy,
-  ExternalLink,
-  Car,
-} from "lucide-react"
+import { Save, Bot, User, Building2, MessageSquare, Settings, Eye, Wrench, Database, Phone, ArrowRight, AlertCircle, CheckCircle, Copy, ExternalLink, Car } from 'lucide-react'
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
 interface TenantPromptBuilderProps {
@@ -103,6 +86,7 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
   const publicApiUrl = typeof window !== "undefined" ? `${window.location.origin}/api/prompt/${tenantId}` : ""
 
   useEffect(() => {
+    console.log("🔧 TenantPromptBuilder iniciado com tenantId:", tenantId)
     if (tenantId) {
       loadData()
     }
@@ -112,15 +96,19 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
     try {
       setInitialLoading(true)
       setError("")
+      console.log("🔧 Carregando dados para tenant:", tenantId)
 
       const response = await fetch(`/api/prompt-components?tenant_id=${tenantId}`)
 
       if (!response.ok) {
         const errorData = await response.json()
-        throw new Error(errorData.error || `Erro ${response.status}: ${response.statusText}`)
+        console.log("⚠️ Erro na resposta ou nenhuma configuração encontrada:", errorData)
+        // Se não há configurações, usar valores padrão
+        return
       }
 
       const data = await response.json()
+      console.log("🔧 Dados carregados para tenant", tenantId, ":", data)
 
       setComponents(data.components || [])
       setAvailableTools(data.availableTools || [])
@@ -129,7 +117,7 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
       // Preencher estados com dados existentes
       populateStates(data.components || [])
     } catch (error: any) {
-      console.error("Erro ao carregar dados:", error)
+      console.error("Erro ao carregar dados para tenant", tenantId, ":", error)
       setError(`Erro ao carregar dados: ${error.message}`)
     } finally {
       setInitialLoading(false)
@@ -137,35 +125,74 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
   }
 
   const populateStates = (components: PromptComponent[]) => {
-    const newIdentityData = { ...identityData }
-    const newBusinessData = { ...businessData }
-    const newPersonalityData = { ...personalityData }
-    const newVehicleTypesData = { ...vehicleTypesData }
+    console.log("🔧 Populando estados com componentes:", components)
+    
+    // Resetar estados para valores padrão antes de popular
+    const newIdentityData = {
+      assistant_name: "Laura",
+      identity: "Consultora Comercial Digital", 
+      business_name: "",
+    }
+    const newBusinessData = {
+      endereco: "",
+      horario_funcionamento: "Segunda a sexta-feira das 08:30 às 18:30",
+      telefone: "",
+      whatsapp: "",
+    }
+    const newPersonalityData = {
+      tone: "Proativa e consultiva, mantendo um tom amigável",
+      emojis: "Uso estratégico para criar conexão (1-2 por mensagem)",
+      response_length: "Respostas curtas e diretas (idealmente 2-3 frases)",
+      personalization: "Usar nome do cliente quando possível",
+    }
+    const newVehicleTypesData = {
+      types: "Carros de passeio, SUVs, Pick-ups, Hatches, Sedans",
+      focus: "Automóveis para uso pessoal, familiar e profissional",
+    }
 
+    // Popular apenas com dados do tenant específico
     components.forEach((comp) => {
+      console.log("🔧 Processando componente:", comp.component_type, comp.component_key, "para tenant:", comp.tenant_id)
+      
+      // Verificar se o componente é realmente do tenant correto
+      if (comp.tenant_id !== tenantId) {
+        console.warn("⚠️ Componente ignorado - tenant_id não confere:", comp.tenant_id, "vs", tenantId)
+        return
+      }
+
       switch (comp.component_type) {
         case "identity":
           if (comp.component_key in newIdentityData) {
             newIdentityData[comp.component_key as keyof typeof newIdentityData] = comp.component_value
+            console.log("✅ Identity atualizado:", comp.component_key, "=", comp.component_value)
           }
           break
         case "business_info":
           if (comp.component_key in newBusinessData) {
             newBusinessData[comp.component_key as keyof typeof newBusinessData] = comp.component_value
+            console.log("✅ Business atualizado:", comp.component_key, "=", comp.component_value)
           }
           break
         case "personality":
           if (comp.component_key in newPersonalityData) {
             newPersonalityData[comp.component_key as keyof typeof newPersonalityData] = comp.component_value
+            console.log("✅ Personality atualizado:", comp.component_key, "=", comp.component_value)
           }
           break
         case "vehicle_types":
           if (comp.component_key in newVehicleTypesData) {
             newVehicleTypesData[comp.component_key as keyof typeof newVehicleTypesData] = comp.component_value
+            console.log("✅ Vehicle types atualizado:", comp.component_key, "=", comp.component_value)
           }
           break
       }
     })
+
+    console.log("🔧 Estados finais para tenant", tenantId, ":")
+    console.log("Identity:", newIdentityData)
+    console.log("Business:", newBusinessData)
+    console.log("Personality:", newPersonalityData)
+    console.log("Vehicle Types:", newVehicleTypesData)
 
     setIdentityData(newIdentityData)
     setBusinessData(newBusinessData)
@@ -175,6 +202,8 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
 
   const saveComponent = async (componentType: string, componentKey: string, componentValue: string) => {
     try {
+      console.log("💾 Salvando componente para tenant", tenantId, ":", componentType, componentKey, componentValue)
+      
       const response = await fetch("/api/prompt-components", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -192,9 +221,10 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
         throw new Error(result.error || `Erro ${response.status}`)
       }
 
+      console.log("✅ Componente salvo com sucesso:", result)
       return result.success
     } catch (error: any) {
-      console.error("Erro ao salvar componente:", error)
+      console.error("Erro ao salvar componente para tenant", tenantId, ":", error)
       throw error
     }
   }
@@ -206,6 +236,8 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
     setSuccess("")
 
     try {
+      console.log("💾 Salvando identidade para tenant", tenantId, ":", identityData)
+      
       const savePromises = Object.entries(identityData).map(([key, value]) => saveComponent("identity", key, value))
 
       await Promise.all(savePromises)
@@ -368,7 +400,7 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
         <CardContent className="flex items-center justify-center p-8">
           <div className="text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-4"></div>
-            <p>Carregando configurações da IA...</p>
+            <p>Carregando configurações da IA para tenant {tenantId}...</p>
           </div>
         </CardContent>
       </Card>
@@ -381,7 +413,7 @@ export default function TenantPromptBuilder({ tenantId }: TenantPromptBuilderPro
         <CardHeader className="pb-4">
           <CardTitle className="flex items-center space-x-2 text-lg">
             <Bot className="w-5 h-5" />
-            <span>Configurador de IA Personalizada</span>
+            <span>Configurador de IA Personalizada - Tenant: {tenantId}</span>
           </CardTitle>
           <CardDescription className="text-sm">
             Configure a personalidade, comportamento e ferramentas da sua assistente virtual

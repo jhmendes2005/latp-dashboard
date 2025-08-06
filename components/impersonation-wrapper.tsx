@@ -1,51 +1,68 @@
 "use client"
 
-import type React from "react"
-
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import ImpersonationBanner from "@/components/impersonation-banner"
-import TenantDashboard from "@/components/tenant-dashboard"
-import ClientDashboard from "@/components/client-dashboard"
+import ImpersonationBanner from "./impersonation-banner"
 
 interface ImpersonationWrapperProps {
+  children: React.ReactNode
+}
+
+interface ImpersonationData {
+  isImpersonating: boolean
   adminUser: {
     id: string
     email: string
     name: string
   }
-  children: React.ReactNode
-}
-
-interface ImpersonationData {
   impersonatedUser: {
     id: string
     email: string
     name: string
   }
-  tenantConfig: any
-  adminUser: {
-    id: string
-    email: string
-    name: string
-  }
 }
 
-export default function ImpersonationWrapper({ adminUser, children }: ImpersonationWrapperProps) {
+export default function ImpersonationWrapper({ children }: ImpersonationWrapperProps) {
   const [impersonationData, setImpersonationData] = useState<ImpersonationData | null>(null)
   const router = useRouter()
 
   useEffect(() => {
-    // Verificar se há dados de impersonation no sessionStorage
-    const storedData = sessionStorage.getItem("impersonation")
-    if (storedData) {
+    const checkImpersonation = () => {
       try {
-        const data = JSON.parse(storedData)
-        setImpersonationData(data)
+        const storedData = sessionStorage.getItem("impersonation")
+        if (storedData) {
+          const data = JSON.parse(storedData)
+          if (data.isImpersonating) {
+            setImpersonationData(data)
+          } else {
+            setImpersonationData(null)
+          }
+        } else {
+          setImpersonationData(null)
+        }
       } catch (error) {
-        console.error("Erro ao parsear dados de impersonation:", error)
+        console.error("Erro ao verificar impersonation:", error)
         sessionStorage.removeItem("impersonation")
+        setImpersonationData(null)
       }
+    }
+
+    // Verificar inicialmente
+    checkImpersonation()
+
+    // Verificar quando o sessionStorage muda
+    const handleStorageChange = () => {
+      checkImpersonation()
+    }
+
+    window.addEventListener("storage", handleStorageChange)
+    
+    // Verificar periodicamente (para mudanças na mesma aba)
+    const interval = setInterval(checkImpersonation, 1000)
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange)
+      clearInterval(interval)
     }
   }, [])
 
@@ -69,24 +86,16 @@ export default function ImpersonationWrapper({ adminUser, children }: Impersonat
     }
   }
 
-  // Se está em modo impersonation, mostrar a visualização do usuário impersonado
-  if (impersonationData) {
-    return (
-      <div>
+  return (
+    <>
+      {impersonationData && (
         <ImpersonationBanner
           adminUser={impersonationData.adminUser}
           impersonatedUser={impersonationData.impersonatedUser}
           onExitImpersonation={handleExitImpersonation}
         />
-        {impersonationData.tenantConfig ? (
-          <TenantDashboard tenantConfig={impersonationData.tenantConfig} />
-        ) : (
-          <ClientDashboard user={impersonationData.impersonatedUser} />
-        )}
-      </div>
-    )
-  }
-
-  // Caso contrário, mostrar o dashboard admin normal
-  return <>{children}</>
+      )}
+      {children}
+    </>
+  )
 }

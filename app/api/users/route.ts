@@ -78,14 +78,22 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json()
-    const { id, name, phone } = body
+    const { id, name, phone, password } = body
 
-    console.log("Atualizando usuário:", { id, name, phone })
+    console.log("Atualizando usuário:", { id, name, phone, hasPassword: !!password })
+
+    // Preparar dados de atualização
+    const updateData: any = { name, phone, updated_at: new Date().toISOString() }
+
+    // Se uma nova senha foi fornecida, incluir no update
+    if (password && password.trim()) {
+      updateData.password = password
+    }
 
     // Atualizar na tabela users
     const { data, error } = await supabaseAdmin
       .from("users")
-      .update({ name, phone, updated_at: new Date().toISOString() })
+      .update(updateData)
       .eq("id", id)
       .select()
 
@@ -96,9 +104,16 @@ export async function PUT(request: NextRequest) {
 
     // Tentar atualizar metadados no Auth (pode falhar se usuário não existir no Auth)
     try {
-      await supabaseAdmin.auth.admin.updateUserById(id, {
+      const authUpdateData: any = {
         user_metadata: { name, phone },
-      })
+      }
+
+      // Se senha foi fornecida, incluir no update do Auth
+      if (password && password.trim()) {
+        authUpdateData.password = password
+      }
+
+      await supabaseAdmin.auth.admin.updateUserById(id, authUpdateData)
       console.log("Metadados atualizados no Auth")
     } catch (authError) {
       console.log("Usuário não existe no Auth, apenas tabela users foi atualizada:", authError)

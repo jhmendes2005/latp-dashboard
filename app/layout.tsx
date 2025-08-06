@@ -1,9 +1,8 @@
 import type React from "react"
 import "./globals.css"
 import type { Metadata } from "next"
-import { Inter } from "next/font/google"
+import { Inter } from 'next/font/google'
 import { ThemeProvider } from "@/components/theme-provider"
-import ImpersonationWrapper from "@/components/impersonation-wrapper"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -45,7 +44,7 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-          <ImpersonationWrapper>{children}</ImpersonationWrapper>
+          {children}
         </ThemeProvider>
       </body>
     </html>

@@ -11,24 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
-import {
-  Settings,
-  User,
-  MessageSquare,
-  Building,
-  Database,
-  Eye,
-  Save,
-  CheckCircle,
-  AlertCircle,
-  Wrench,
-  FileText,
-  CreditCard,
-  RefreshCw,
-  Copy,
-  UserX,
-  Car,
-} from "lucide-react"
+import { Settings, User, MessageSquare, Building, Database, Eye, Save, CheckCircle, AlertCircle, Wrench, FileText, CreditCard, RefreshCw, Copy, UserX, Car } from 'lucide-react'
 import { toast } from "@/hooks/use-toast"
 import { Checkbox } from "@/components/ui/checkbox"
 
@@ -41,13 +24,6 @@ interface TenantConfig {
 
 interface TenantSettingsProps {
   tenantConfig: TenantConfig
-}
-
-interface PromptComponent {
-  id?: string
-  tenant_id: string
-  component_type: string
-  content: any
 }
 
 interface DataCollectionConfig {
@@ -69,7 +45,7 @@ interface DataCollectionConfig {
     data_nascimento: boolean
     email: boolean
   }
-  allow_immediate_transfer: boolean // Nova opção
+  allow_immediate_transfer: boolean
 }
 
 export default function TenantSettingsManagement({ tenantConfig }: TenantSettingsProps) {
@@ -79,54 +55,44 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
   const [generatedPrompt, setGeneratedPrompt] = useState<any>(null)
   const [showPrompt, setShowPrompt] = useState(false)
 
-  // Estados para cada seção
+  // Estados para cada seção - SEMPRE COMEÇAR VAZIO
   const [identity, setIdentity] = useState({
-    name: "Ana Paula",
-    role: "Consultora Comercial Digital",
-    company: "Loja de Automóveis",
+    name: "",
+    role: "",
+    company: "",
   })
 
   const [personality, setPersonality] = useState({
-    tone: "Proativa e consultiva, mantendo um tom amigável. Foco em ser a especialista que guia o cliente para a melhor decisão. Tom persuasivo com CTAs claros e direcionados.",
-    emojis: "Uso estratégico para criar conexão e guiar a conversa (1-2 por mensagem).",
-    response_length:
-      "Respostas objetivas, mas que sempre terminam com uma pergunta ou sugestão clara para o próximo passo.",
+    tone: "",
+    emojis: "",
+    response_length: "",
   })
 
   const [business, setBusiness] = useState({
-    address: "R. Prof. Ulisses Vieira, 894 - Vila Izabel, Curitiba - PR, 80320-090",
-    hours: "Segunda a sexta das 09:00 às 18:00 | Sábados das 09:00 às 13:00",
+    address: "",
+    hours: "",
   })
 
   const [vehicleTypes, setVehicleTypes] = useState({
-    types: "Carros de passeio, SUVs, Pick-ups, Hatches, Sedans",
-    focus: "Automóveis para uso pessoal, familiar e profissional",
+    types: "",
+    focus: "",
   })
 
   const [dataCollection, setDataCollection] = useState<DataCollectionConfig>({
     cash: { nome: true, cpf: false, data_nascimento: false, email: false },
     financing: { nome: true, cpf: true, data_nascimento: true, email: false },
     trade: { nome: true, cpf: false, data_nascimento: false, email: false },
-    allow_immediate_transfer: false, // Padrão: desabilitado
+    allow_immediate_transfer: false,
   })
 
   const [availableTools, setAvailableTools] = useState<any[]>([])
   const [tenantTools, setTenantTools] = useState<any[]>([])
 
   useEffect(() => {
+    console.log("🔧 TenantSettingsManagement iniciado para tenant:", tenantConfig.tenantid)
     loadSettings()
     loadTools()
   }, [tenantConfig.tenantid])
-
-  const parseComponentValue = (value: string) => {
-    try {
-      // Tentar fazer parse como JSON primeiro
-      return JSON.parse(value)
-    } catch {
-      // Se falhar, retornar como string simples
-      return value
-    }
-  }
 
   const loadSettings = async () => {
     try {
@@ -136,77 +102,124 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       const response = await fetch(`/api/prompt-components?tenant_id=${tenantConfig.tenantid}`)
 
       if (!response.ok) {
-        console.log("⚠️ Nenhuma configuração encontrada, usando padrões")
+        console.log("⚠️ Nenhuma configuração encontrada, mantendo campos vazios")
         return
       }
 
       const data = await response.json()
-      console.log("🔧 Configurações carregadas:", data)
+      console.log("🔧 Dados recebidos da API:", data)
 
-      if (data.success && data.components && data.components.length > 0) {
-        // Agrupar componentes por tipo
-        const componentsByType: { [key: string]: any } = {}
-
+      if (data.components && data.components.length > 0) {
+        console.log("📋 Processando", data.components.length, "componentes:")
+        
+        // Processar cada componente individualmente
         data.components.forEach((component: any) => {
-          const value = parseComponentValue(component.component_value)
-
-          if (!componentsByType[component.component_type]) {
-            componentsByType[component.component_type] = {}
-          }
-
-          // Mapear as chaves antigas para as novas
-          if (component.component_type === "identity") {
-            switch (component.component_key) {
-              case "assistant_name":
-                componentsByType[component.component_type].name = value
-                break
-              case "business_name":
-                componentsByType[component.component_type].company = value
-                break
-              case "identity":
-                componentsByType[component.component_type].role = value
-                break
-              default:
-                componentsByType[component.component_type][component.component_key] = value
+          console.log(`🔧 Componente: ${component.component_type}.${component.component_key} = "${component.component_value}"`)
+          
+          // Garantir que o valor é uma string simples (exceto data_collection)
+          let cleanValue = String(component.component_value || "").trim()
+          
+          // Para data_collection, tentar fazer parse do JSON
+          if (component.component_type === 'data_collection' && component.component_key === 'data_collection') {
+            try {
+              const parsedData = JSON.parse(cleanValue)
+              if (parsedData && typeof parsedData === 'object') {
+                console.log("✅ Carregando configuração de coleta de dados:", parsedData)
+                setDataCollection(prev => ({ ...prev, ...parsedData }))
+                return
+              }
+            } catch (e) {
+              console.error("Erro ao fazer parse de data_collection:", e)
+              return
             }
-          } else if (component.component_key === component.component_type) {
-            // Se a chave é igual ao tipo, é um objeto completo
-            componentsByType[component.component_type] = { ...componentsByType[component.component_type], ...value }
-          } else {
-            componentsByType[component.component_type][component.component_key] = value
           }
-        })
+          
+          // Para outros tipos, limpar JSON se houver
+          if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
+            console.warn("⚠️ Valor JSON detectado, tentando extrair:", cleanValue)
+            try {
+              const parsed = JSON.parse(cleanValue)
+              if (typeof parsed === 'string') {
+                cleanValue = parsed
+              } else if (parsed && typeof parsed === 'object') {
+                // Extrair primeiro valor string encontrado
+                const values = Object.values(parsed)
+                const firstString = values.find(v => typeof v === 'string' && v.length > 0)
+                cleanValue = firstString ? String(firstString) : ""
+              }
+            } catch (e) {
+              console.error("Erro ao fazer parse, ignorando componente:", e)
+              cleanValue = ""
+            }
+          }
 
-        // Aplicar as configurações carregadas
-        Object.entries(componentsByType).forEach(([type, content]) => {
-          switch (type) {
+          console.log(`🧹 Valor limpo: "${cleanValue}"`)
+
+          if (!cleanValue) {
+            console.log("⚠️ Valor vazio, ignorando componente")
+            return
+          }
+
+          // Aplicar valor ao estado correto
+          switch (component.component_type) {
             case "identity":
-              setIdentity((prev) => ({ ...prev, ...content }))
-              break
-            case "personality":
-              setPersonality((prev) => ({ ...prev, ...content }))
-              break
-            case "business":
-              setBusiness((prev) => ({ ...prev, ...content }))
-              break
-            case "vehicle_types":
-              setVehicleTypes((prev) => ({ ...prev, ...content }))
-              break
-            case "data_collection":
-              setDataCollection((prev) => ({ ...prev, ...content }))
-              break
-            case "tools":
-              // Carregar configurações das ferramentas se existirem
-              if (Array.isArray(content)) {
-                setTenantTools(content)
+              if (component.component_key === "name" || component.component_key === "assistant_name") {
+                console.log("✅ Atualizando identity.name:", cleanValue)
+                setIdentity(prev => ({ ...prev, name: cleanValue }))
+              } else if (component.component_key === "role" || component.component_key === "identity") {
+                console.log("✅ Atualizando identity.role:", cleanValue)
+                setIdentity(prev => ({ ...prev, role: cleanValue }))
+              } else if (component.component_key === "company" || component.component_key === "business_name") {
+                console.log("✅ Atualizando identity.company:", cleanValue)
+                setIdentity(prev => ({ ...prev, company: cleanValue }))
               }
               break
+
+            case "personality":
+              if (component.component_key === "tone") {
+                console.log("✅ Atualizando personality.tone:", cleanValue)
+                setPersonality(prev => ({ ...prev, tone: cleanValue }))
+              } else if (component.component_key === "emojis") {
+                console.log("✅ Atualizando personality.emojis:", cleanValue)
+                setPersonality(prev => ({ ...prev, emojis: cleanValue }))
+              } else if (component.component_key === "response_length") {
+                console.log("✅ Atualizando personality.response_length:", cleanValue)
+                setPersonality(prev => ({ ...prev, response_length: cleanValue }))
+              }
+              break
+
+            case "business":
+              if (component.component_key === "address" || component.component_key === "endereco") {
+                console.log("✅ Atualizando business.address:", cleanValue)
+                setBusiness(prev => ({ ...prev, address: cleanValue }))
+              } else if (component.component_key === "hours" || component.component_key === "horario_funcionamento") {
+                console.log("✅ Atualizando business.hours:", cleanValue)
+                setBusiness(prev => ({ ...prev, hours: cleanValue }))
+              }
+              break
+
+            case "vehicle_types":
+              if (component.component_key === "types") {
+                console.log("✅ Atualizando vehicleTypes.types:", cleanValue)
+                setVehicleTypes(prev => ({ ...prev, types: cleanValue }))
+              } else if (component.component_key === "focus") {
+                console.log("✅ Atualizando vehicleTypes.focus:", cleanValue)
+                setVehicleTypes(prev => ({ ...prev, focus: cleanValue }))
+              }
+              break
+
+            default:
+              console.log("⚠️ Tipo de componente não reconhecido:", component.component_type)
           }
         })
       }
     } catch (error) {
       console.error("Erro ao carregar configurações:", error)
-      // Não mostrar erro para o usuário, apenas usar configurações padrão
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar configurações. Os campos permanecerão vazios.",
+        variant: "destructive",
+      })
     } finally {
       setLoading(false)
     }
@@ -214,9 +227,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
   const loadTools = async () => {
     try {
-      console.log("🔧 Carregando ferramentas...")
-
-      // Ferramentas reais do sistema (removido calcular_financiamento)
       const realAvailableTools = [
         {
           id: 1,
@@ -239,15 +249,13 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         {
           id: 4,
           name: "estoque_veiculos",
-          description:
-            "Consulta a base de dados para verificar valores, estoque, quilometragem exata e especificações técnicas de veículos",
+          description: "Consulta a base de dados para verificar valores, estoque, quilometragem exata e especificações técnicas de veículos",
           category: "estoque",
         },
         {
           id: 5,
           name: "qualificar_intencao",
-          description:
-            "Identifica a intenção do cliente: Troca, Financiamento, Detalhes técnicos ou Falar com vendedor",
+          description: "Identifica a intenção do cliente: Troca, Financiamento, Detalhes técnicos ou Falar com vendedor",
           category: "qualificacao",
         },
         {
@@ -260,7 +268,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
       setAvailableTools(realAvailableTools)
 
-      // Se não temos configurações carregadas ainda, usar padrões
       if (tenantTools.length === 0) {
         const mockTenantTools = [
           { tool_name: "verificar_expediente", enabled: true },
@@ -274,16 +281,31 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       }
     } catch (error) {
       console.error("Erro ao carregar ferramentas:", error)
-      // Usar dados mock em caso de erro
-      setAvailableTools([])
-      setTenantTools([])
     }
   }
 
-  const saveComponent = async (componentType: string, content: any) => {
+  const saveComponent = async (componentType: string, componentKey: string, componentValue: string | object) => {
     try {
-      setSaving(true)
-      console.log("💾 Salvando componente:", componentType, content)
+      console.log("💾 Salvando componente:", { componentType, componentKey, componentValue })
+
+      // Para data_collection, permitir objeto
+      let valueToSave = componentValue
+      if (componentType === 'data_collection') {
+        // Manter como objeto para ser convertido para JSON na API
+        console.log("📋 Salvando data_collection como objeto:", componentValue)
+      } else {
+        // Para outros tipos, garantir que é string
+        const cleanValue = String(componentValue || "").trim()
+        if (!cleanValue) {
+          throw new Error("Valor não pode estar vazio")
+        }
+
+        // Garantir que não é JSON
+        if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
+          throw new Error("Valor não pode conter estruturas JSON")
+        }
+        valueToSave = cleanValue
+      }
 
       const response = await fetch("/api/prompt-components", {
         method: "POST",
@@ -293,29 +315,169 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         body: JSON.stringify({
           tenant_id: tenantConfig.tenantid,
           component_type: componentType,
-          component_key: componentType, // Usar o component_type como chave
-          component_value: JSON.stringify(content), // Converter para string
+          component_key: componentKey,
+          component_value: valueToSave,
           is_active: true,
         }),
       })
 
       if (response.ok) {
         const result = await response.json()
-        console.log("✅ Componente salvo:", result)
-        toast({
-          title: "Sucesso",
-          description: "Configuração salva com sucesso!",
-        })
+        console.log("✅ Componente salvo com sucesso:", result)
+        return true
       } else {
         const errorData = await response.json()
         console.error("Erro na resposta:", errorData)
         throw new Error(errorData.error || "Erro ao salvar configuração")
       }
     } catch (error) {
-      console.error("Erro ao salvar:", error)
+      console.error("Erro ao salvar componente:", error)
+      throw error
+    }
+  }
+
+  const saveIdentity = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando identidade completa:", identity)
+
+      // Validar campos obrigatórios
+      if (!identity.name.trim()) {
+        throw new Error("Nome do assistente é obrigatório")
+      }
+      if (!identity.role.trim()) {
+        throw new Error("Função/cargo é obrigatório")
+      }
+      if (!identity.company.trim()) {
+        throw new Error("Nome da empresa é obrigatório")
+      }
+
+      // Salvar cada campo individualmente
+      await saveComponent("identity", "name", identity.name)
+      await saveComponent("identity", "role", identity.role)
+      await saveComponent("identity", "company", identity.company)
+
+      toast({
+        title: "Sucesso",
+        description: "Identidade salva com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar identidade:", error)
       toast({
         title: "Erro",
-        description: error instanceof Error ? error.message : "Erro ao salvar configuração. Tente novamente.",
+        description: error instanceof Error ? error.message : "Erro ao salvar identidade",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const savePersonality = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando personalidade:", personality)
+
+      if (!personality.tone.trim()) {
+        throw new Error("Tom de voz é obrigatório")
+      }
+
+      await saveComponent("personality", "tone", personality.tone)
+      await saveComponent("personality", "emojis", personality.emojis)
+      await saveComponent("personality", "response_length", personality.response_length)
+
+      toast({
+        title: "Sucesso",
+        description: "Personalidade salva com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar personalidade:", error)
+      toast({
+        title: "Erro",
+        description: error instanceof Error ? error.message : "Erro ao salvar personalidade",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveBusiness = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando informações do negócio:", business)
+
+      if (!business.address.trim()) {
+        throw new Error("Endereço é obrigatório")
+      }
+      if (!business.hours.trim()) {
+        throw new Error("Horário de funcionamento é obrigatório")
+      }
+
+      await saveComponent("business", "address", business.address)
+      await saveComponent("business", "hours", business.hours)
+
+      toast({
+        title: "Sucesso",
+        description: "Informações do negócio salvas com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar informações do negócio:", error)
+      toast({
+        title: "Erro",
+        description: error instanceof Error ? error.message : "Erro ao salvar informações do negócio",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveVehicleTypes = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando tipos de veículos:", vehicleTypes)
+
+      if (!vehicleTypes.types.trim()) {
+        throw new Error("Tipos de veículos é obrigatório")
+      }
+
+      await saveComponent("vehicle_types", "types", vehicleTypes.types)
+      await saveComponent("vehicle_types", "focus", vehicleTypes.focus)
+
+      toast({
+        title: "Sucesso",
+        description: "Tipos de veículos salvos com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar tipos de veículos:", error)
+      toast({
+        title: "Erro",
+        description: error instanceof Error ? error.message : "Erro ao salvar tipos de veículos",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveDataCollection = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando configurações de coleta de dados:", dataCollection)
+
+      // Salvar como objeto (será convertido para JSON na API)
+      await saveComponent("data_collection", "data_collection", dataCollection)
+
+      toast({
+        title: "Sucesso",
+        description: "Configurações de coleta de dados salvas com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar configurações de coleta:", error)
+      toast({
+        title: "Erro",
+        description: error instanceof Error ? error.message : "Erro ao salvar configurações de coleta",
         variant: "destructive",
       })
     } finally {
@@ -328,38 +490,17 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       setSaving(true)
       console.log("💾 Salvando configurações de ferramentas:", tenantTools)
 
-      // Salvar as configurações das ferramentas como um componente
-      const response = await fetch("/api/prompt-components", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          tenant_id: tenantConfig.tenantid,
-          component_type: "tools",
-          component_key: "tools",
-          component_value: JSON.stringify(tenantTools),
-          is_active: true,
-        }),
-      })
+      await saveComponent("tools", "tools", JSON.stringify(tenantTools))
 
-      if (response.ok) {
-        const result = await response.json()
-        console.log("✅ Ferramentas salvas:", result)
-        toast({
-          title: "Sucesso",
-          description: "Configurações de ferramentas salvas com sucesso!",
-        })
-      } else {
-        const errorData = await response.json()
-        console.error("Erro na resposta:", errorData)
-        throw new Error(errorData.error || "Erro ao salvar ferramentas")
-      }
+      toast({
+        title: "Sucesso",
+        description: "Configurações de ferramentas salvas com sucesso!",
+      })
     } catch (error) {
       console.error("Erro ao salvar ferramentas:", error)
       toast({
         title: "Erro",
-        description: error instanceof Error ? error.message : "Erro ao salvar ferramentas. Tente novamente.",
+        description: error instanceof Error ? error.message : "Erro ao salvar ferramentas",
         variant: "destructive",
       })
     } finally {
@@ -372,7 +513,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       setLoading(true)
       console.log("🤖 Gerando prompt para tenant:", tenantConfig.tenantid)
 
-      // Fazer chamada para a API do prompt que já salva automaticamente
       const response = await fetch(`/api/prompt/${tenantConfig.tenantid}`)
 
       if (response.ok) {
@@ -404,8 +544,9 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
     try {
       console.log("🔧 Alternando ferramenta:", toolName, enabled)
 
-      // Atualizar o estado local
-      const updatedTools = tenantTools.map((tool) => (tool.tool_name === toolName ? { ...tool, enabled } : tool))
+      const updatedTools = tenantTools.map((tool) => 
+        tool.tool_name === toolName ? { ...tool, enabled } : tool
+      )
       setTenantTools(updatedTools)
 
       toast({
@@ -423,19 +564,29 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
   }
 
   const updateDataCollection = (saleType: keyof DataCollectionConfig, field: string, value: boolean) => {
+    console.log("🔧 Atualizando coleta de dados:", saleType, field, value)
+    
     if (saleType === "allow_immediate_transfer") {
-      setDataCollection((prev) => ({
-        ...prev,
-        allow_immediate_transfer: value,
-      }))
+      setDataCollection((prev) => {
+        const updated = {
+          ...prev,
+          allow_immediate_transfer: value,
+        }
+        console.log("✅ Nova configuração de coleta:", updated)
+        return updated
+      })
     } else {
-      setDataCollection((prev) => ({
-        ...prev,
-        [saleType]: {
-          ...prev[saleType as keyof Omit<DataCollectionConfig, "allow_immediate_transfer">],
-          [field]: value,
-        },
-      }))
+      setDataCollection((prev) => {
+        const updated = {
+          ...prev,
+          [saleType]: {
+            ...prev[saleType as keyof Omit<DataCollectionConfig, "allow_immediate_transfer">],
+            [field]: value,
+          },
+        }
+        console.log("✅ Nova configuração de coleta:", updated)
+        return updated
+      })
     }
   }
 
@@ -447,6 +598,19 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         description: "Prompt copiado para a área de transferência",
       })
     }
+  }
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center justify-center p-8">
+          <div className="text-center">
+            <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-4" />
+            <p>Carregando configurações...</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
@@ -504,16 +668,16 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Nome do Assistente</Label>
+                  <Label htmlFor="name">Nome do Assistente *</Label>
                   <Input
                     id="name"
                     value={identity.name}
                     onChange={(e) => setIdentity({ ...identity, name: e.target.value })}
-                    placeholder="Ex: Ana Paula"
+                    placeholder="Ex: Larissa"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="role">Função/Cargo</Label>
+                  <Label htmlFor="role">Função/Cargo *</Label>
                   <Input
                     id="role"
                     value={identity.role}
@@ -523,15 +687,15 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="company">Nome da Empresa</Label>
+                <Label htmlFor="company">Nome da Empresa *</Label>
                 <Input
                   id="company"
                   value={identity.company}
                   onChange={(e) => setIdentity({ ...identity, company: e.target.value })}
-                  placeholder="Ex: Alfa Motors – Loja de Automóveis"
+                  placeholder="Ex: Boni Multimarcas"
                 />
               </div>
-              <Button onClick={() => saveComponent("identity", identity)} disabled={saving} className="w-full">
+              <Button onClick={saveIdentity} disabled={saving} className="w-full">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Identidade
               </Button>
@@ -547,7 +711,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="tone">Tom de Voz</Label>
+                <Label htmlFor="tone">Tom de Voz *</Label>
                 <Textarea
                   id="tone"
                   value={personality.tone}
@@ -576,7 +740,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                   rows={2}
                 />
               </div>
-              <Button onClick={() => saveComponent("personality", personality)} disabled={saving} className="w-full">
+              <Button onClick={savePersonality} disabled={saving} className="w-full">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Personalidade
               </Button>
@@ -592,7 +756,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="address">Endereço Completo</Label>
+                <Label htmlFor="address">Endereço Completo *</Label>
                 <Textarea
                   id="address"
                   value={business.address}
@@ -602,7 +766,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="hours">Horário de Funcionamento</Label>
+                <Label htmlFor="hours">Horário de Funcionamento *</Label>
                 <Input
                   id="hours"
                   value={business.hours}
@@ -610,7 +774,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                   placeholder="Ex: Segunda a sexta das 09:00 às 18:00"
                 />
               </div>
-              <Button onClick={() => saveComponent("business", business)} disabled={saving} className="w-full">
+              <Button onClick={saveBusiness} disabled={saving} className="w-full">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Informações
               </Button>
@@ -626,7 +790,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="vehicle-types">Tipos de Veículos</Label>
+                <Label htmlFor="vehicle-types">Tipos de Veículos *</Label>
                 <Textarea
                   id="vehicle-types"
                   value={vehicleTypes.types}
@@ -645,7 +809,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                   rows={2}
                 />
               </div>
-              <Button onClick={() => saveComponent("vehicle_types", vehicleTypes)} disabled={saving} className="w-full">
+              <Button onClick={saveVehicleTypes} disabled={saving} className="w-full">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Tipos de Veículos
               </Button>
@@ -660,7 +824,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
               <CardDescription>Configure quais dados coletar para cada tipo de venda</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Opção de Transferência Imediata */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <UserX className="w-5 h-5 text-orange-600" />
@@ -690,7 +853,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
               <Separator />
 
-              {/* Pagamento à Vista */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-green-600" />
@@ -714,7 +876,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
               <Separator />
 
-              {/* Financiamento */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-blue-600" />
@@ -738,7 +899,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
               <Separator />
 
-              {/* Troca */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <RefreshCw className="w-5 h-5 text-purple-600" />
@@ -766,11 +926,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                 </Alert>
               </div>
 
-              <Button
-                onClick={() => saveComponent("data_collection", dataCollection)}
-                disabled={saving}
-                className="w-full"
-              >
+              <Button onClick={saveDataCollection} disabled={saving} className="w-full">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Configurações de Coleta
               </Button>
@@ -812,7 +968,6 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                 </Alert>
               )}
 
-              {/* Botão para salvar configurações das ferramentas */}
               <Button onClick={saveTools} disabled={saving} className="w-full mt-4">
                 {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 Salvar Configurações de Ferramentas

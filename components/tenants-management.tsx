@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState, useEffect } from "react"
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+import { createBrowserClient } from "@supabase/ssr"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,7 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { Plus, Edit, Trash2, Power, PowerOff, Info } from "lucide-react"
+import { Plus, Edit, Trash2, Power, PowerOff, Info, Eye, EyeOff } from 'lucide-react'
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -32,6 +32,9 @@ interface TenantConfig {
   prompt?: string
   active: boolean
   estoque_tipo?: string
+  estoque_api_url?: string
+  apiurl?: string
+  bearertoken?: string
   owner_user_id?: string
   createdat: string
   deactivated_at?: string
@@ -64,6 +67,7 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
   const [isDeactivationInfoOpen, setIsDeactivationInfoOpen] = useState(false)
   const [selectedTenant, setSelectedTenant] = useState<TenantConfig | null>(null)
   const [editingTenant, setEditingTenant] = useState<TenantConfig | null>(null)
+  const [showBearerToken, setShowBearerToken] = useState(false)
   const [formData, setFormData] = useState({
     tenantid: "",
     ownerid: "",
@@ -71,6 +75,9 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
     delaytime: 40,
     prompt: "",
     estoque_tipo: "",
+    estoque_api_url: "",
+    apiurl: "",
+    bearertoken: "",
     owner_user_id: "",
   })
   const [error, setError] = useState("")
@@ -79,7 +86,10 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
   const [stockTypeFilter, setStockTypeFilter] = useState("all")
   const [filteredTenants, setFilteredTenants] = useState<TenantConfig[]>([])
 
-  const supabase = createClientComponentClient()
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
 
   useEffect(() => {
     fetchTenants()
@@ -115,12 +125,20 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
   const fetchTenants = async () => {
     try {
       const response = await fetch("/api/tenants")
-      const data = await response.json()
-      const tenantsArray = Array.isArray(data) ? data : []
-      setTenants(tenantsArray)
+      if (response.ok) {
+        const responseText = await response.text()
+        if (!responseText.startsWith('<')) {
+          const data = JSON.parse(responseText)
+          const tenantsArray = Array.isArray(data) ? data : []
+          setTenants(tenantsArray)
+        } else {
+          console.warn("Resposta HTML recebida em vez de JSON")
+          setTenants([])
+        }
+      }
     } catch (err) {
       console.error("Erro ao buscar lojistas:", err)
-      setTenants([]) // Ensure it's always an array on error
+      setTenants([])
     } finally {
       setLoading(false)
     }
@@ -129,9 +147,17 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
   const fetchUsers = async () => {
     try {
       const response = await fetch("/api/users")
-      const data = await response.json()
-      const usersArray = Array.isArray(data) ? data.filter((user: any) => user.active) : []
-      setUsers(usersArray)
+      if (response.ok) {
+        const responseText = await response.text()
+        if (!responseText.startsWith('<')) {
+          const data = JSON.parse(responseText)
+          const usersArray = Array.isArray(data) ? data.filter((user: any) => user.active) : []
+          setUsers(usersArray)
+        } else {
+          console.warn("Resposta HTML recebida em vez de JSON")
+          setUsers([])
+        }
+      }
     } catch (err) {
       console.error("Erro ao buscar usuários:", err)
       setUsers([])
@@ -190,6 +216,9 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
         delaytime: 40,
         prompt: "",
         estoque_tipo: "",
+        estoque_api_url: "",
+        apiurl: "",
+        bearertoken: "",
         owner_user_id: "",
       })
       fetchTenants()
@@ -207,6 +236,9 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
       delaytime: tenant.delaytime,
       prompt: tenant.prompt || "",
       estoque_tipo: tenant.estoque_tipo || "",
+      estoque_api_url: tenant.estoque_api_url || "",
+      apiurl: tenant.apiurl || "",
+      bearertoken: tenant.bearertoken || "",
       owner_user_id: tenant.owner_user_id || "",
     })
     setIsDialogOpen(true)
@@ -240,6 +272,9 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
       delaytime: 40,
       prompt: "",
       estoque_tipo: "",
+      estoque_api_url: "",
+      apiurl: "",
+      bearertoken: "",
       owner_user_id: "",
     })
     setIsDialogOpen(true)
@@ -285,49 +320,84 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
                   </DialogDescription>
                 </DialogHeader>
                 <div className="max-h-[70vh] overflow-y-auto">
-                  <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="tenantid">ID do Lojista</Label>
-                        <Input
-                          id="tenantid"
-                          value={formData.tenantid}
-                          onChange={(e) => setFormData({ ...formData, tenantid: e.target.value })}
-                          required
-                          disabled={!!editingTenant}
-                        />
+                  <form onSubmit={handleSubmit} className="space-y-6">
+                    {/* Informações Básicas */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-medium">Informações Básicas</h3>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="tenantid">ID do Lojista *</Label>
+                          <Input
+                            id="tenantid"
+                            value={formData.tenantid}
+                            onChange={(e) => setFormData({ ...formData, tenantid: e.target.value })}
+                            required
+                            disabled={!!editingTenant}
+                            placeholder="ex: loja123"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="ownerid">ID do Proprietário *</Label>
+                          <Input
+                            id="ownerid"
+                            value={formData.ownerid}
+                            onChange={(e) => setFormData({ ...formData, ownerid: e.target.value })}
+                            required
+                            disabled={!!editingTenant}
+                            placeholder="ex: owner123"
+                          />
+                        </div>
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="ownerid">ID do Proprietário</Label>
+                        <Label htmlFor="tenantname">Nome do Lojista *</Label>
                         <Input
-                          id="ownerid"
-                          value={formData.ownerid}
-                          onChange={(e) => setFormData({ ...formData, ownerid: e.target.value })}
+                          id="tenantname"
+                          value={formData.tenantname}
+                          onChange={(e) => setFormData({ ...formData, tenantname: e.target.value })}
                           required
-                          disabled={!!editingTenant}
+                          placeholder="Nome da loja"
                         />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="delaytime">Tempo de Delay (segundos)</Label>
+                          <Input
+                            id="delaytime"
+                            type="number"
+                            value={formData.delaytime}
+                            onChange={(e) => setFormData({ ...formData, delaytime: Number.parseInt(e.target.value) })}
+                            required
+                            min="1"
+                            placeholder="40"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="owner_user_id">Usuário Proprietário (Opcional)</Label>
+                          <Select
+                            value={formData.owner_user_id || "none"}
+                            onValueChange={(value) =>
+                              setFormData({ ...formData, owner_user_id: value === "none" ? "" : value })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecione o usuário" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Nenhum usuário selecionado</SelectItem>
+                              {users.map((user) => (
+                                <SelectItem key={user.id} value={user.id}>
+                                  {user.name} ({user.email})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="tenantname">Nome do Lojista</Label>
-                      <Input
-                        id="tenantname"
-                        value={formData.tenantname}
-                        onChange={(e) => setFormData({ ...formData, tenantname: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="delaytime">Tempo de Delay (segundos)</Label>
-                        <Input
-                          id="delaytime"
-                          type="number"
-                          value={formData.delaytime}
-                          onChange={(e) => setFormData({ ...formData, delaytime: Number.parseInt(e.target.value) })}
-                          required
-                        />
-                      </div>
+
+                    {/* Configurações de Estoque */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-medium">Configurações de Estoque</h3>
                       <div className="space-y-2">
                         <Label htmlFor="estoque_tipo">Tipo de Estoque</Label>
                         <Select
@@ -338,6 +408,10 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
                             <SelectValue placeholder="Selecione o tipo" />
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="Manual">Manual</SelectItem>
+                            <SelectItem value="API Externa">API Externa</SelectItem>
+                            <SelectItem value="CSV">CSV</SelectItem>
+                            <SelectItem value="XML">XML</SelectItem>
                             <SelectItem value="Altimus">Altimus</SelectItem>
                             <SelectItem value="Boom">Boom</SelectItem>
                             <SelectItem value="RevendaMais">RevendaMais</SelectItem>
@@ -345,37 +419,78 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
                           </SelectContent>
                         </Select>
                       </div>
+
+                      {/* Campos condicionais baseados no tipo de estoque */}
+                      {(formData.estoque_tipo === "API Externa" || 
+                        formData.estoque_tipo === "CSV" || 
+                        formData.estoque_tipo === "XML" ||
+                        formData.estoque_tipo === "Altimus" ||
+                        formData.estoque_tipo === "Boom" ||
+                        formData.estoque_tipo === "RevendaMais") && (
+                        <div className="grid grid-cols-1 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="estoque_api_url">URL do Estoque</Label>
+                            <Input
+                              id="estoque_api_url"
+                              value={formData.estoque_api_url}
+                              onChange={(e) => setFormData({ ...formData, estoque_api_url: e.target.value })}
+                              placeholder="https://api.exemplo.com/estoque"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="apiurl">URL da API</Label>
+                            <Input
+                              id="apiurl"
+                              value={formData.apiurl}
+                              onChange={(e) => setFormData({ ...formData, apiurl: e.target.value })}
+                              placeholder="https://api.exemplo.com"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="bearertoken">Bearer Token</Label>
+                            <div className="relative">
+                              <Input
+                                id="bearertoken"
+                                type={showBearerToken ? "text" : "password"}
+                                value={formData.bearertoken}
+                                onChange={(e) => setFormData({ ...formData, bearertoken: e.target.value })}
+                                placeholder="Token de autenticação"
+                                className="pr-10"
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                onClick={() => setShowBearerToken(!showBearerToken)}
+                              >
+                                {showBearerToken ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="owner_user_id">Usuário Proprietário (Opcional)</Label>
-                      <Select
-                        value={formData.owner_user_id || "none"}
-                        onValueChange={(value) =>
-                          setFormData({ ...formData, owner_user_id: value === "none" ? "" : value })
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione o usuário" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Nenhum usuário selecionado</SelectItem>
-                          {users.map((user) => (
-                            <SelectItem key={user.id} value={user.id}>
-                              {user.name} ({user.email})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+
+                    {/* Prompt */}
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-medium">Configurações de IA</h3>
+                      <div className="space-y-2">
+                        <Label htmlFor="prompt">Prompt Personalizado</Label>
+                        <Textarea
+                          id="prompt"
+                          value={formData.prompt}
+                          onChange={(e) => setFormData({ ...formData, prompt: e.target.value })}
+                          rows={4}
+                          placeholder="Prompt personalizado para o assistente de IA..."
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="prompt">Prompt</Label>
-                      <Textarea
-                        id="prompt"
-                        value={formData.prompt}
-                        onChange={(e) => setFormData({ ...formData, prompt: e.target.value })}
-                        rows={3}
-                      />
-                    </div>
+
                     {error && (
                       <Alert variant="destructive">
                         <AlertDescription>{error}</AlertDescription>
@@ -421,6 +536,10 @@ export default function TenantsManagement({ onDeactivate, onReactivate, isAdmin 
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos os tipos</SelectItem>
+                  <SelectItem value="Manual">Manual</SelectItem>
+                  <SelectItem value="API Externa">API Externa</SelectItem>
+                  <SelectItem value="CSV">CSV</SelectItem>
+                  <SelectItem value="XML">XML</SelectItem>
                   <SelectItem value="Altimus">Altimus</SelectItem>
                   <SelectItem value="Boom">Boom</SelectItem>
                   <SelectItem value="RevendaMais">RevendaMais</SelectItem>

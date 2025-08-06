@@ -1,401 +1,308 @@
 "use client"
 
-import type React from "react"
-
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
-import { Save, Settings, MessageSquare, Building2 } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Settings, Save, AlertTriangle, CheckCircle, Eye, EyeOff } from 'lucide-react'
 
 interface TenantConfig {
   tenantid: string
   tenantname: string
-  ownerid: string
   delaytime: number
   prompt?: string
   estoque_tipo?: string
-  active: boolean
-  createdat: string
+  estoque_api_url?: string
+  apiurl?: string
+  bearertoken?: string
 }
 
 interface SellerTenantSettingsProps {
-  tenantConfig: TenantConfig
-  onUpdate: () => void
+  tenantId: string
 }
 
-export default function SellerTenantSettings({ tenantConfig, onUpdate }: SellerTenantSettingsProps) {
-  const [activeTab, setActiveTab] = useState("general")
-  const [loading, setLoading] = useState(false)
+export default function SellerTenantSettings({ tenantId }: SellerTenantSettingsProps) {
+  const [config, setConfig] = useState<TenantConfig | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  const [showBearerToken, setShowBearerToken] = useState(false)
 
-  const [generalData, setGeneralData] = useState({
-    tenantname: tenantConfig.tenantname,
-    delaytime: tenantConfig.delaytime,
-  })
+  useEffect(() => {
+    fetchTenantConfig()
+  }, [tenantId])
 
-  const [promptData, setPromptData] = useState({
-    prompt: tenantConfig.prompt || "",
-  })
-
-  const handleGeneralSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-    setError("")
-    setSuccess("")
-
+  const fetchTenantConfig = async () => {
     try {
-      const response = await fetch("/api/tenants", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tenantid: tenantConfig.tenantid,
-          tenantname: generalData.tenantname,
-          delaytime: generalData.delaytime,
-        }),
-      })
-
+      setLoading(true)
+      const response = await fetch(`/api/tenants?tenantid=${tenantId}`)
+      
       if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error)
+        throw new Error("Erro ao carregar configurações")
       }
 
-      setSuccess("Configurações gerais atualizadas com sucesso!")
-      onUpdate()
+      const data = await response.json()
+      if (data && data.length > 0) {
+        setConfig(data[0])
+      }
     } catch (err: any) {
-      setError(err.message)
+      setError(err.message || "Erro ao carregar configurações")
     } finally {
       setLoading(false)
     }
   }
 
-  const handlePromptSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-    setError("")
-    setSuccess("")
+  const handleSave = async () => {
+    if (!config) return
 
     try {
+      setSaving(true)
+      setError("")
+      setSuccess("")
+
       const response = await fetch("/api/tenants", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tenantid: tenantConfig.tenantid,
-          prompt: promptData.prompt,
-        }),
+        body: JSON.stringify(config),
       })
 
       if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error)
+        const result = await response.json()
+        throw new Error(result.error || "Erro ao salvar configurações")
       }
 
-      setSuccess("Prompt atualizado com sucesso!")
-      onUpdate()
+      setSuccess("Configurações salvas com sucesso!")
+      
+      // Limpar mensagem de sucesso após 3 segundos
+      setTimeout(() => setSuccess(""), 3000)
     } catch (err: any) {
-      setError(err.message)
+      setError(err.message || "Erro ao salvar configurações")
     } finally {
-      setLoading(false)
+      setSaving(false)
     }
+  }
+
+  const updateConfig = (field: keyof TenantConfig, value: any) => {
+    if (!config) return
+    setConfig({ ...config, [field]: value })
+  }
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center">Carregando configurações...</div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!config) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div className="text-center text-muted-foreground">
+            Nenhuma configuração encontrada para este lojista.
+          </div>
+        </CardContent>
+      </Card>
+    )
   }
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center space-x-2">
-            <Settings className="w-5 h-5" />
-            <span>Configurações da Empresa</span>
+          <CardTitle className="flex items-center gap-2">
+            <Settings className="h-5 w-5" />
+            Configurações do Lojista
           </CardTitle>
-          <CardDescription>Gerencie as configurações da sua empresa como vendedor</CardDescription>
+          <CardDescription>
+            Configure as informações básicas e integrações do seu negócio
+          </CardDescription>
         </CardHeader>
-      </Card>
+        <CardContent className="space-y-6">
+          {error && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="general">Informações Gerais</TabsTrigger>
-          <TabsTrigger value="prompt">Prompt da IA</TabsTrigger>
-          <TabsTrigger value="info">Informações do Sistema</TabsTrigger>
-        </TabsList>
+          {success && (
+            <Alert>
+              <CheckCircle className="h-4 w-4" />
+              <AlertDescription>{success}</AlertDescription>
+            </Alert>
+          )}
 
-        <TabsContent value="general">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Building2 className="w-5 h-5" />
-                <span>Configurações Gerais</span>
-              </CardTitle>
-              <CardDescription>Configure as informações básicas da empresa</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleGeneralSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="tenant-id">ID da Empresa</Label>
-                    <Input id="tenant-id" value={tenantConfig.tenantid} disabled />
-                    <p className="text-xs text-muted-foreground">O ID da empresa não pode ser alterado</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="owner-id">ID do Proprietário</Label>
-                    <Input id="owner-id" value={tenantConfig.ownerid} disabled />
-                    <p className="text-xs text-muted-foreground">O ID do proprietário não pode ser alterado</p>
-                  </div>
-                </div>
+          {/* Informações Básicas */}
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-lg font-medium">Informações Básicas</h3>
+              <p className="text-sm text-muted-foreground">
+                Configure as informações principais do seu negócio
+              </p>
+            </div>
 
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="tenantname">Nome do Lojista</Label>
+                <Input
+                  id="tenantname"
+                  value={config.tenantname}
+                  onChange={(e) => updateConfig("tenantname", e.target.value)}
+                  placeholder="Nome da sua loja"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="delaytime">Tempo de Resposta (segundos)</Label>
+                <Input
+                  id="delaytime"
+                  type="number"
+                  value={config.delaytime}
+                  onChange={(e) => updateConfig("delaytime", parseInt(e.target.value) || 40)}
+                  placeholder="40"
+                  min="1"
+                  max="300"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Tempo de espera antes de enviar respostas automáticas
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="prompt">Prompt Personalizado</Label>
+              <Textarea
+                id="prompt"
+                value={config.prompt || ""}
+                onChange={(e) => updateConfig("prompt", e.target.value)}
+                placeholder="Digite aqui instruções específicas para o assistente..."
+                rows={4}
+              />
+              <p className="text-xs text-muted-foreground">
+                Instruções personalizadas que o assistente seguirá nas conversas
+              </p>
+            </div>
+          </div>
+
+          {/* Configurações de Estoque */}
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-lg font-medium">Configurações de Estoque</h3>
+              <p className="text-sm text-muted-foreground">
+                Configure como o sistema acessa e gerencia seu estoque
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="estoque_tipo">Tipo de Estoque</Label>
+              <Select
+                value={config.estoque_tipo || "Manual"}
+                onValueChange={(value) => updateConfig("estoque_tipo", value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione o tipo de estoque" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Manual">Manual</SelectItem>
+                  <SelectItem value="API Externa">API Externa</SelectItem>
+                  <SelectItem value="CSV">CSV</SelectItem>
+                  <SelectItem value="XML">XML</SelectItem>
+                  <SelectItem value="Altimus">Altimus</SelectItem>
+                  <SelectItem value="Boom">Boom</SelectItem>
+                  <SelectItem value="RevendaMais">RevendaMais</SelectItem>
+                  <SelectItem value="Outro">Outro</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Escolha como o sistema deve acessar as informações do seu estoque
+              </p>
+            </div>
+
+            {(config.estoque_tipo === "API Externa" || 
+              config.estoque_tipo === "CSV" || 
+              config.estoque_tipo === "XML" ||
+              config.estoque_tipo === "Altimus" ||
+              config.estoque_tipo === "Boom" ||
+              config.estoque_tipo === "RevendaMais") && (
+              <div className="space-y-4 p-4 border rounded-lg bg-muted/50">
                 <div className="space-y-2">
-                  <Label htmlFor="tenant-name">Nome da Empresa</Label>
+                  <Label htmlFor="estoque_api_url">URL do Estoque</Label>
                   <Input
-                    id="tenant-name"
-                    value={generalData.tenantname}
-                    onChange={(e) => setGeneralData({ ...generalData, tenantname: e.target.value })}
-                    required
-                    placeholder="Digite o nome da empresa"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="delay-time">Tempo de Delay (segundos)</Label>
-                  <Input
-                    id="delay-time"
-                    type="number"
-                    value={generalData.delaytime}
-                    onChange={(e) => setGeneralData({ ...generalData, delaytime: Number.parseInt(e.target.value) })}
-                    required
-                    min="1"
-                    max="300"
-                  />
-                  <p className="text-xs text-muted-foreground">Tempo de espera entre mensagens (1-300 segundos)</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Tipo de Estoque</Label>
-                    <Input value={tenantConfig.estoque_tipo || "Não definido"} disabled />
-                    <p className="text-xs text-muted-foreground">Entre em contato com o administrador para alterar</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Status</Label>
-                    <div>
-                      <Badge variant={tenantConfig.active ? "default" : "secondary"}>
-                        {tenantConfig.active ? "Ativo" : "Inativo"}
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-
-                {error && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{error}</AlertDescription>
-                  </Alert>
-                )}
-                {success && (
-                  <Alert>
-                    <AlertDescription>{success}</AlertDescription>
-                  </Alert>
-                )}
-
-                <Button type="submit" disabled={loading}>
-                  <Save className="w-4 h-4 mr-2" />
-                  {loading ? "Salvando..." : "Salvar Configurações"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="prompt">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <MessageSquare className="w-5 h-5" />
-                <span>Configuração do Prompt da IA</span>
-              </CardTitle>
-              <CardDescription>
-                Configure o prompt que será usado pelo sistema de IA para responder aos clientes automaticamente
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handlePromptSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="prompt">Prompt do Sistema de IA</Label>
-                  <Textarea
-                    id="prompt"
-                    value={promptData.prompt}
-                    onChange={(e) => setPromptData({ ...promptData, prompt: e.target.value })}
-                    rows={12}
-                    placeholder="Digite o prompt personalizado que o sistema de IA deve usar para responder aos clientes...
-
-Exemplo:
-Você é um assistente virtual especializado em vendas de veículos da [NOME DA EMPRESA]. 
-Seja sempre cordial, profissional e prestativo. 
-Responda perguntas sobre nossos veículos, preços, financiamento e agende visitas.
-Sempre termine oferecendo ajuda adicional e forneça nosso contato para mais informações."
-                    className="min-h-[300px] font-mono text-sm"
+                    id="estoque_api_url"
+                    value={config.estoque_api_url || ""}
+                    onChange={(e) => updateConfig("estoque_api_url", e.target.value)}
+                    placeholder="https://api.exemplo.com/estoque"
+                    type="url"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Este prompt será usado pelo sistema de IA para personalizar as respostas aos clientes. Seja
-                    específico sobre o tom, estilo e informações que devem ser incluídas.
+                    URL para sincronização do estoque
                   </p>
                 </div>
 
-                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                  <h4 className="font-medium mb-2 text-blue-900">💡 Dicas para um prompt eficaz:</h4>
-                  <ul className="text-sm text-blue-800 space-y-1">
-                    <li>
-                      • <strong>Tom de voz:</strong> Defina se deve ser formal, amigável, profissional
-                    </li>
-                    <li>
-                      • <strong>Informações da empresa:</strong> Inclua nome, especialidades, diferenciais
-                    </li>
-                    <li>
-                      • <strong>Tipos de veículos:</strong> Mencione as categorias que vocês vendem
-                    </li>
-                    <li>
-                      • <strong>Serviços:</strong> Financiamento, garantia, pós-venda
-                    </li>
-                    <li>
-                      • <strong>Contato:</strong> Horário de funcionamento, telefone, endereço
-                    </li>
-                    <li>
-                      • <strong>Objeções:</strong> Como tratar dúvidas sobre preço, qualidade, etc.
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <h4 className="font-medium mb-2">📝 Exemplo de prompt estruturado:</h4>
-                  <pre className="text-xs text-gray-700 whitespace-pre-wrap">
-                    {`Você é um consultor de vendas virtual da ${tenantConfig.tenantname}.
-
-PERSONALIDADE:
-- Seja sempre cordial, profissional e prestativo
-- Use linguagem clara e acessível
-- Demonstre conhecimento sobre veículos
-
-OBJETIVOS:
-- Responder dúvidas sobre veículos
-- Agendar visitas e test drives
-- Explicar opções de financiamento
-- Capturar interesse do cliente
-
-INFORMAÇÕES DA EMPRESA:
-- Nome: ${tenantConfig.tenantname}
-- Especialidade: [Descreva sua especialidade]
-- Horário: [Seu horário de funcionamento]
-- Contato: [Seu telefone/WhatsApp]
-
-INSTRUÇÕES:
-- Sempre pergunte o nome do cliente
-- Identifique o interesse específico
-- Ofereça agendamento de visita
-- Forneça informações de contato ao final`}
-                  </pre>
-                </div>
-
-                {error && (
-                  <Alert variant="destructive">
-                    <AlertDescription>{error}</AlertDescription>
-                  </Alert>
-                )}
-                {success && (
-                  <Alert>
-                    <AlertDescription>{success}</AlertDescription>
-                  </Alert>
-                )}
-
-                <div className="flex justify-between">
-                  <Button type="button" variant="outline" onClick={() => setPromptData({ prompt: "" })}>
-                    Limpar Prompt
-                  </Button>
-                  <Button type="submit" disabled={loading}>
-                    <Save className="w-4 h-4 mr-2" />
-                    {loading ? "Salvando..." : "Salvar Prompt"}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="info">
-          <Card>
-            <CardHeader>
-              <CardTitle>Informações do Sistema</CardTitle>
-              <CardDescription>Informações técnicas e dados da empresa</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>ID da Empresa</Label>
-                  <div className="p-2 bg-gray-50 rounded border">
-                    <code className="text-sm">{tenantConfig.tenantid}</code>
+                  <Label htmlFor="apiurl">URL da API</Label>
+                  <Input
+                    id="apiurl"
+                    value={config.apiurl || ""}
+                    onChange={(e) => updateConfig("apiurl", e.target.value)}
+                    placeholder="https://api.exemplo.com"
+                    type="url"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    URL base da sua API de estoque
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="bearertoken">Token de Autenticação</Label>
+                  <div className="relative">
+                    <Input
+                      id="bearertoken"
+                      type={showBearerToken ? "text" : "password"}
+                      value={config.bearertoken || ""}
+                      onChange={(e) => updateConfig("bearertoken", e.target.value)}
+                      placeholder="Bearer token ou API key"
+                      className="pr-10"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowBearerToken(!showBearerToken)}
+                    >
+                      {showBearerToken ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </Button>
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>ID do Proprietário</Label>
-                  <div className="p-2 bg-gray-50 rounded border">
-                    <code className="text-sm">{tenantConfig.ownerid}</code>
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Token para autenticação na API (será criptografado)
+                  </p>
                 </div>
               </div>
+            )}
+          </div>
 
-              <div className="space-y-2">
-                <Label>Nome da Empresa</Label>
-                <div className="p-2 bg-gray-50 rounded border">{tenantConfig.tenantname}</div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label>Tipo de Estoque</Label>
-                  <div className="p-2 bg-gray-50 rounded border">{tenantConfig.estoque_tipo || "Não definido"}</div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Delay (segundos)</Label>
-                  <div className="p-2 bg-gray-50 rounded border">{tenantConfig.delaytime}</div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Status</Label>
-                  <div className="p-2">
-                    <Badge variant={tenantConfig.active ? "default" : "secondary"}>
-                      {tenantConfig.active ? "Ativo" : "Inativo"}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Data de Criação</Label>
-                <div className="p-2 bg-gray-50 rounded border">
-                  {new Date(tenantConfig.createdat).toLocaleDateString("pt-BR", {
-                    day: "2-digit",
-                    month: "2-digit",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Prompt Atual</Label>
-                <div className="p-3 bg-gray-50 rounded border max-h-32 overflow-y-auto">
-                  {tenantConfig.prompt ? (
-                    <pre className="text-xs whitespace-pre-wrap">{tenantConfig.prompt}</pre>
-                  ) : (
-                    <span className="text-gray-500 text-sm">Nenhum prompt configurado</span>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+          <div className="flex justify-end">
+            <Button onClick={handleSave} disabled={saving}>
+              <Save className="w-4 h-4 mr-2" />
+              {saving ? "Salvando..." : "Salvar Configurações"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

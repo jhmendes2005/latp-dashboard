@@ -5,7 +5,7 @@ import AdminDashboard from "@/components/admin-dashboard"
 import TenantDashboard from "@/components/tenant-dashboard"
 import ClientDashboard from "@/components/client-dashboard"
 import SellerDashboard from "@/components/seller-dashboard"
-import ImpersonationWrapper from "@/components/impersonation-wrapper"
+import ImpersonationDashboard from "@/components/impersonation-dashboard"
 
 export default async function Dashboard() {
   const supabase = createServerComponentClient({ cookies })
@@ -19,7 +19,11 @@ export default async function Dashboard() {
   }
 
   // Verificar se é admin
-  const { data: adminUser } = await supabase.from("admin_users").select("*").eq("email", user.email).single()
+  const { data: adminUser } = await supabase
+    .from("admin_users")
+    .select("*")
+    .eq("email", user.email)
+    .single()
 
   // Verificar se é vendedor
   const { data: sellerUser } = await supabase
@@ -30,14 +34,15 @@ export default async function Dashboard() {
     .single()
 
   // Verificar se é usuário regular
-  const { data: regularUser } = await supabase.from("users").select("*").eq("email", user.email).single()
+  const { data: regularUser } = await supabase
+    .from("users")
+    .select("*")
+    .eq("email", user.email)
+    .single()
 
   if (adminUser) {
-    return (
-      <ImpersonationWrapper adminUser={adminUser}>
-        <AdminDashboard user={adminUser} />
-      </ImpersonationWrapper>
-    )
+    // Se é admin, renderizar o dashboard especial que pode lidar com impersonation
+    return <ImpersonationDashboard adminUser={adminUser} />
   } else if (sellerUser) {
     // É um vendedor ativo
     return <SellerDashboard user={{ id: user.id, email: user.email, name: sellerUser.nome }} />

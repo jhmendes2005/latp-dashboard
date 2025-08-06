@@ -91,14 +91,22 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json()
-    const { id, name } = body
+    const { id, name, password } = body
 
-    console.log("Atualizando admin:", { id, name })
+    console.log("Atualizando admin:", { id, name, hasPassword: !!password })
+
+    // Preparar dados de atualização
+    const updateData: any = { name, updated_at: new Date().toISOString() }
+
+    // Se uma nova senha foi fornecida, incluir no update
+    if (password && password.trim()) {
+      updateData.password = password
+    }
 
     // Atualizar na tabela admin_users
     const { data, error } = await supabaseAdmin
       .from("admin_users")
-      .update({ name, updated_at: new Date().toISOString() })
+      .update(updateData)
       .eq("id", id)
       .select()
 
@@ -109,9 +117,16 @@ export async function PUT(request: NextRequest) {
 
     // Tentar atualizar metadados no Auth se o usuário existir
     try {
-      await supabaseAdmin.auth.admin.updateUserById(id, {
+      const authUpdateData: any = {
         user_metadata: { name, role: "admin" },
-      })
+      }
+
+      // Se senha foi fornecida, incluir no update do Auth
+      if (password && password.trim()) {
+        authUpdateData.password = password
+      }
+
+      await supabaseAdmin.auth.admin.updateUserById(id, authUpdateData)
       console.log("Metadados do admin atualizados no Auth")
     } catch (authError) {
       console.log("Admin não existe no Auth, apenas tabela admin_users foi atualizada:", authError)

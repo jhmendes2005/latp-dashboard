@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { User, ArrowLeft } from "lucide-react"
+import { UserCheck, LogOut } from 'lucide-react'
 
 interface ImpersonationBannerProps {
   adminUser: {
@@ -24,18 +24,23 @@ export default function ImpersonationBanner({
   onExitImpersonation,
 }: ImpersonationBannerProps) {
   return (
-    <Alert className="bg-orange-50 border-orange-200 mb-4">
-      <User className="h-4 w-4 text-orange-600" />
+    <Alert className="border-orange-200 bg-orange-50 text-orange-800 mb-0 rounded-none">
+      <UserCheck className="h-4 w-4" />
       <AlertDescription className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-orange-800">
-            <strong>Modo Impersonation:</strong> Você está visualizando como <strong>{impersonatedUser.name}</strong> (
-            {impersonatedUser.email})
+        <div className="flex items-center space-x-4">
+          <span>
+            <strong>Modo Impersonation:</strong> Você ({adminUser.name}) está visualizando como{" "}
+            <strong>{impersonatedUser.name}</strong> ({impersonatedUser.email})
           </span>
         </div>
-        <Button onClick={onExitImpersonation} variant="outline" size="sm" className="ml-4 bg-transparent">
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Voltar ao Admin
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onExitImpersonation}
+          className="bg-white hover:bg-orange-100 border-orange-300 text-orange-800"
+        >
+          <LogOut className="w-4 h-4 mr-2" />
+          Sair do Modo
         </Button>
       </AlertDescription>
     </Alert>
