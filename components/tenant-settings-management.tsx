@@ -116,13 +116,10 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         data.components.forEach((component: any) => {
           console.log(`🔧 Componente: ${component.component_type}.${component.component_key} = "${component.component_value}"`)
           
-          // Garantir que o valor é uma string simples (exceto data_collection)
-          let cleanValue = String(component.component_value || "").trim()
-          
           // Para data_collection, tentar fazer parse do JSON
           if (component.component_type === 'data_collection' && component.component_key === 'data_collection') {
             try {
-              const parsedData = JSON.parse(cleanValue)
+              const parsedData = JSON.parse(component.component_value)
               if (parsedData && typeof parsedData === 'object') {
                 console.log("✅ Carregando configuração de coleta de dados:", parsedData)
                 setDataCollection(prev => ({ ...prev, ...parsedData }))
@@ -135,6 +132,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
           }
           
           // Para outros tipos, limpar JSON se houver
+          let cleanValue = String(component.component_value || "").trim()
           if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
             console.warn("⚠️ Valor JSON detectado, tentando extrair:", cleanValue)
             try {

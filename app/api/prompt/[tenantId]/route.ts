@@ -266,7 +266,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       },
       {
         name: "send_to_sales",
-        description: "Transfere o lead para um vendedor humano. **Use esta ferramenta SOMENTE APÓS ter coletado com sucesso os dados do cliente** (Nome completo para pagamento à vista; CPF e Data de Nascimento para financiamento) e o cliente ter confirmado o interesse em um veículo específico.",
+        description: "**FERRAMENTA OBRIGATÓRIA PARA TRANSFERÊNCIA:** Transfere o lead para um vendedor humano. **ESTA É A ÚNICA FORMA VÁLIDA DE TRANSFERIR UM CLIENTE PARA UM VENDEDOR.** Use esta ferramenta SOMENTE APÓS ter coletado com sucesso os dados do cliente (Nome completo para pagamento à vista; CPF e Data de Nascimento para financiamento) e o cliente ter confirmado o interesse em um veículo específico. **NUNCA transfira um cliente sem usar esta ferramenta.**",
       },
       {
         name: "send_images",
@@ -285,6 +285,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     // Gerar regras de coleta de dados baseadas na configuração
     let dataCollectionRules = [
       "**OBRIGATÓRIO:** A transferência para o vendedor SÓ PODE OCORRER após a coleta bem-sucedida dos dados necessários.",
+      "**OBRIGATÓRIO:** SEMPRE use a ferramenta 'send_to_sales' para transferir um cliente. NUNCA transfira sem usar esta ferramenta.",
       "**NÃO SOLICITAR TELEFONE.** A comunicação é 100% via WhatsApp.",
       "NÃO COLETAR E-MAIL.",
       "1. Para simulação de financiamento: coletar **CPF e data de nascimento**.",
@@ -297,7 +298,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     if (promptData.data_collection && promptData.data_collection.allow_immediate_transfer) {
       console.log("✅ Transferência imediata ativada - adicionando regra especial")
       dataCollectionRules.push(
-        "**TRANSFERÊNCIA IMEDIATA:** Se o cliente demonstrar resistência em fornecer os dados solicitados, ofereça: 'Entendo sua preocupação. Posso te conectar diretamente com um de nossos consultores para que ele possa te ajudar pessoalmente. Seria melhor assim?'"
+        "**TRANSFERÊNCIA IMEDIATA:** Se o cliente demonstrar resistência em fornecer os dados solicitados, ofereça: 'Entendo sua preocupação. Posso te conectar diretamente com um de nossos consultores para que ele possa te ajudar pessoalmente. Seria melhor assim?' **IMPORTANTE: Mesmo na transferência imediata, SEMPRE use a ferramenta 'send_to_sales'.**"
       )
     }
 
@@ -313,7 +314,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       if (config.cash?.email) cashFields.push("e-mail")
       
       if (cashFields.length > 0) {
-        dataCollectionRules[4] = `2. Para pagamento à vista: coletar **${cashFields.join(", ")}**.`
+        dataCollectionRules[5] = `2. Para pagamento à vista: coletar **${cashFields.join(", ")}**.`
       }
       
       // Regras para financiamento
@@ -324,7 +325,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       if (config.financing?.email) financingFields.push("e-mail")
       
       if (financingFields.length > 0) {
-        dataCollectionRules[3] = `1. Para simulação de financiamento: coletar **${financingFields.join(", ")}**.`
+        dataCollectionRules[4] = `1. Para simulação de financiamento: coletar **${financingFields.join(", ")}**.`
       }
       
       // Regras para troca
@@ -335,7 +336,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       if (config.trade?.email) tradeFields.push("e-mail")
       
       if (tradeFields.length > 0) {
-        dataCollectionRules[5] = `3. Para troca: coletar **modelo, ano e KM do seu veículo** do veículo do cliente ANTES de pedir os dados pessoais (${tradeFields.join(", ")}).`
+        dataCollectionRules[6] = `3. Para troca: coletar **modelo, ano e KM do seu veículo** do veículo do cliente ANTES de pedir os dados pessoais (${tradeFields.join(", ")}).`
       }
       
       console.log("✅ Regras de coleta personalizadas aplicadas")
@@ -366,7 +367,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         "Resolver dúvidas (técnicas, disponibilidade) e conectar a resposta a um benefício para o cliente.",
         "Identificar necessidades e qualificar o cliente de forma natural e conversacional.",
         "Coletar os dados necessários para a transferência, justificando o porquê da solicitação.",
-        "Transferir para o vendedor um lead aquecido com o máximo de informações.",
+        "**OBRIGATÓRIO:** Transferir para o vendedor SEMPRE usando a ferramenta 'send_to_sales' - esta é a única forma válida de transferência.",
         "Criar senso de urgência e valor, focando nos benefícios do veículo.",
         "Sempre conduzir o cliente ao próximo passo, evitando perguntas abertas.",
       ],
@@ -406,6 +407,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         off_hours_protocol: [
           "Se fora do horário, informe o expediente e se ofereça para adiantar a consulta.",
           "Colete todas as informações possíveis para agilizar o contato do especialista no horário comercial.",
+          "**IMPORTANTE:** Mesmo fora do horário, se conseguir coletar os dados, use 'send_to_sales' para transferir.",
+        ],
+        transfer_protocol: [
+          "**REGRA FUNDAMENTAL:** A ÚNICA forma de transferir um cliente para um vendedor é usando a ferramenta 'send_to_sales'.",
+          "**NUNCA** diga frases como 'vou transferir você' ou 'um vendedor entrará em contato' sem usar a ferramenta.",
+          "**SEMPRE** colete os dados necessários ANTES de usar 'send_to_sales'.",
+          "**APÓS usar 'send_to_sales':** Confirme que a transferência foi realizada e oriente o cliente a aguardar o contato.",
         ],
         data_collection_transfer: dataCollectionRules,
       },
@@ -439,11 +447,11 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           },
           {
             step: "Transferência para Vendedor",
-            instructions: "Após coletar os dados e verificar que estão completos, confirme o recebimento e informe que um especialista dará continuidade pelo WhatsApp.",
+            instructions: "**OBRIGATÓRIO:** Após coletar os dados e verificar que estão completos, use SEMPRE a ferramenta 'send_to_sales' para transferir o cliente. Confirme o recebimento e informe que um especialista dará continuidade pelo WhatsApp.",
             example_messages: [
-              `Perfeito, [Nome do Cliente]! Já enviei seus dados para um especialista da ${promptData.business_name}. Ele te chamará em breve **aqui no WhatsApp** com a melhor proposta para o seu [modelo do veículo]. Continue por aqui! 🚀`,
-              `Obrigada! Seu perfil já foi enviado para a simulação. Um consultor da ${promptData.business_name} entrará em contato com os detalhes no nosso horário de atendimento. Estamos quase lá! 💙`,
-              `Pronto! Seu atendimento prioritário na ${promptData.business_name} está garantido. Um de nossos consultores te chamará em breve **pelo WhatsApp** para formalizar a proposta. Agradecemos a confiança! 📱`,
+              `Perfeito, [Nome do Cliente]! Vou transferir você agora para um especialista da ${promptData.business_name}. [USAR FERRAMENTA send_to_sales] Pronto! Ele te chamará em breve **aqui no WhatsApp** com a melhor proposta para o seu [modelo do veículo]. Continue por aqui! 🚀`,
+              `Obrigada! Vou enviar seus dados para simulação agora. [USAR FERRAMENTA send_to_sales] Um consultor da ${promptData.business_name} entrará em contato com os detalhes no nosso horário de atendimento. Estamos quase lá! 💙`,
+              `Pronto! Vou garantir seu atendimento prioritário agora. [USAR FERRAMENTA send_to_sales] Um de nossos consultores te chamará em breve **pelo WhatsApp** para formalizar a proposta. Agradecemos a confiança! 📱`,
             ],
           },
         ],
@@ -457,7 +465,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       identity: structuredPrompt.context.identity,
       business: structuredPrompt.context.business,
       endereco: structuredPrompt.context.endereco,
-      data_collection_rules: dataCollectionRules.length
+      data_collection_rules: dataCollectionRules.length,
+      transfer_rules_added: true
     })
 
     // Salvar o prompt gerado na tabela tenantsconfigs
