@@ -7,23 +7,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Users,
-  Car,
-  UserCheck,
-  MessageSquare,
-  AlertTriangle,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  BarChart3,
-  LogOut,
-} from "lucide-react"
+import { Users, Car, UserCheck, MessageSquare, AlertTriangle, TrendingUp, TrendingDown, Minus, BarChart3, LogOut, ArrowRightLeft } from 'lucide-react'
 import TenantVehiclesManagement from "./tenant-vehicles-management"
 import TenantClientsManagement from "./tenant-clients-management"
 import TenantSellersManagement from "./tenant-sellers-management"
 import TenantFollowupsManagement from "./tenant-followups-management"
 import TenantSettingsManagement from "./tenant-settings-management"
+import TenantTransfersManagement from "./tenant-transfers-management"
 import { Badge } from "@/components/ui/badge"
 
 interface TenantConfig {
@@ -42,6 +32,13 @@ interface ClientStats {
   last30Days: number
   growth7Days: number
   growth30Days: number
+}
+
+interface TransferStats {
+  totalTransfers: number
+  uniqueSellers: number
+  problematicLeads: number
+  maxTransfers: number
 }
 
 interface TenantDashboardProps {
@@ -63,8 +60,15 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
     growth7Days: 0,
     growth30Days: 0,
   })
+  const [transferStats, setTransferStats] = useState<TransferStats>({
+    totalTransfers: 0,
+    uniqueSellers: 0,
+    problematicLeads: 0,
+    maxTransfers: 0,
+  })
   const [loading, setLoading] = useState(true)
   const [statsLoading, setStatsLoading] = useState(true)
+  const [transferStatsLoading, setTransferStatsLoading] = useState(true)
 
   const supabase = createClientComponentClient()
 
@@ -72,6 +76,7 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
     if (tenantConfig?.tenantid) {
       fetchStats()
       fetchClientStats()
+      fetchTransferStats()
     }
   }, [tenantConfig?.tenantid])
 
@@ -148,6 +153,39 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
       })
     } finally {
       setStatsLoading(false)
+    }
+  }
+
+  const fetchTransferStats = async () => {
+    if (!tenantConfig?.tenantid) return
+
+    try {
+      console.log("🔄 Buscando estatísticas de transferências para tenant:", tenantConfig.tenantid)
+      const response = await fetch(`/api/sended-to-sales/stats?tenantId=${tenantConfig.tenantid}`)
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      const data = await response.json()
+      console.log("📊 Dados de transferências recebidos:", data)
+
+      setTransferStats({
+        totalTransfers: data.totalTransfers || 0,
+        uniqueSellers: data.uniqueSellers || 0,
+        problematicLeads: data.problematicLeads || 0,
+        maxTransfers: data.maxTransfers || 0,
+      })
+    } catch (error) {
+      console.error("Erro ao buscar estatísticas de transferências:", error)
+      setTransferStats({
+        totalTransfers: 0,
+        uniqueSellers: 0,
+        problematicLeads: 0,
+        maxTransfers: 0,
+      })
+    } finally {
+      setTransferStatsLoading(false)
     }
   }
 
@@ -237,20 +275,21 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
 
           <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-              <TabsList className="grid w-full grid-cols-7">
+              <TabsList className="grid w-full grid-cols-8">
                 <TabsTrigger value="overview">Visão Geral</TabsTrigger>
                 <TabsTrigger value="analysis">Análise</TabsTrigger>
                 <TabsTrigger value="vehicles">Veículos</TabsTrigger>
                 <TabsTrigger value="clients">Clientes</TabsTrigger>
                 <TabsTrigger value="sellers">Vendedores</TabsTrigger>
                 <TabsTrigger value="followups">Follow-ups</TabsTrigger>
+                <TabsTrigger value="transfers">Transferências SDR</TabsTrigger>
                 <TabsTrigger value="settings" disabled={isBlocked}>
                   Configurações
                 </TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" className="space-y-4">
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Veículos</CardTitle>
@@ -289,6 +328,23 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
                     <CardContent>
                       <div className="text-2xl font-bold">{loading ? "..." : stats.followups}</div>
                       <p className="text-xs text-muted-foreground">Total registrados</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Transferências SDR</CardTitle>
+                      <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">
+                        {transferStatsLoading ? "..." : transferStats.totalTransfers}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {transferStats.problematicLeads > 0 && (
+                          <span className="text-orange-600">{transferStats.problematicLeads} problemáticos</span>
+                        )}
+                        {transferStats.problematicLeads === 0 && "Hoje"}
+                      </p>
                     </CardContent>
                   </Card>
                 </div>
@@ -337,6 +393,55 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
                             {getTrendIcon(clientStats.growth30Days)}
                           </div>
                           <div className="text-sm text-purple-600">Últimos 30 dias</div>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Preview das Transferências SDR */}
+                <Card>
+                  <CardHeader>
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <CardTitle>Resumo de Transferências SDR</CardTitle>
+                        <CardDescription>Estatísticas de hoje sobre transferências de leads</CardDescription>
+                      </div>
+                      <Button
+                        variant="outline"
+                        onClick={() => setActiveTab("transfers")}
+                        className="flex items-center gap-2"
+                      >
+                        <ArrowRightLeft className="w-4 h-4" />
+                        Ver Detalhes
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {transferStatsLoading ? (
+                      <div className="grid gap-4 md:grid-cols-4">
+                        <Skeleton className="h-20 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                        <Skeleton className="h-20 w-full" />
+                      </div>
+                    ) : (
+                      <div className="grid gap-4 md:grid-cols-4">
+                        <div className="text-center p-4 bg-blue-50 rounded-lg">
+                          <div className="text-2xl font-bold text-blue-600">{transferStats.totalTransfers}</div>
+                          <div className="text-sm text-blue-600">Total Hoje</div>
+                        </div>
+                        <div className="text-center p-4 bg-green-50 rounded-lg">
+                          <div className="text-2xl font-bold text-green-600">{transferStats.uniqueSellers}</div>
+                          <div className="text-sm text-green-600">Vendedores Ativos</div>
+                        </div>
+                        <div className="text-center p-4 bg-orange-50 rounded-lg">
+                          <div className="text-2xl font-bold text-orange-600">{transferStats.problematicLeads}</div>
+                          <div className="text-sm text-orange-600">Leads Problemáticos</div>
+                        </div>
+                        <div className="text-center p-4 bg-red-50 rounded-lg">
+                          <div className="text-2xl font-bold text-red-600">{transferStats.maxTransfers}</div>
+                          <div className="text-sm text-red-600">Máx. Transferências</div>
                         </div>
                       </div>
                     )}
@@ -489,6 +594,10 @@ export default function TenantDashboard({ tenantConfig }: TenantDashboardProps) 
 
               <TabsContent value="followups">
                 <TenantFollowupsManagement tenantId={tenantConfig.tenantid} isBlocked={isBlocked} />
+              </TabsContent>
+
+              <TabsContent value="transfers">
+                <TenantTransfersManagement tenantId={tenantConfig.tenantid} isBlocked={isBlocked} />
               </TabsContent>
 
               <TabsContent value="settings">
