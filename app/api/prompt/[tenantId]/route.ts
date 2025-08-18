@@ -45,20 +45,20 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     // Função para garantir que o valor é uma string simples
     function getCleanValue(value: string): string {
       if (!value) return ""
-      
+
       // Se é uma string que parece ser JSON, tentar extrair valor simples
-      if (typeof value === 'string' && (value.includes('{"') || value.includes('"}'))) {
+      if (typeof value === "string" && (value.includes('{"') || value.includes('"}'))) {
         console.warn("⚠️ Valor JSON detectado, extraindo string simples:", value)
         try {
           const parsed = JSON.parse(value)
           // Extrair apenas valores string simples
-          if (typeof parsed === 'string') {
+          if (typeof parsed === "string") {
             return parsed.trim()
           }
-          if (parsed && typeof parsed === 'object') {
+          if (parsed && typeof parsed === "object") {
             // Extrair primeiro valor string válido
             const values = Object.values(parsed)
-            const firstString = values.find(v => typeof v === 'string' && v.length > 0)
+            const firstString = values.find((v) => typeof v === "string" && v.length > 0)
             return firstString ? String(firstString).trim() : ""
           }
           return ""
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           return ""
         }
       }
-      
+
       return String(value).trim()
     }
 
@@ -77,35 +77,41 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       assistant_name: "",
       identity_role: "",
       business_name: tenantConfig.tenantname || "",
-      
+
       // Informações do negócio
       endereco: "",
       horario_funcionamento: "",
       telefone: "",
       whatsapp: "",
-      
+
       // Personalidade
       tone: "",
       emojis: "",
       response_length: "",
-      
+
       // Tipos de veículos
       vehicle_types: "",
       vehicle_focus: "",
-      
+
       // Coleta de dados
       data_collection: null as any,
     }
 
     // Popular APENAS com dados salvos válidos
     components?.forEach((comp) => {
-      console.log("🔧 Processando componente:", comp.component_type, comp.component_key, "valor bruto:", comp.component_value)
-      
+      console.log(
+        "🔧 Processando componente:",
+        comp.component_type,
+        comp.component_key,
+        "valor bruto:",
+        comp.component_value,
+      )
+
       // Para data_collection, tratar como JSON
-      if (comp.component_type === 'data_collection' && comp.component_key === 'data_collection') {
+      if (comp.component_type === "data_collection" && comp.component_key === "data_collection") {
         try {
           const parsedData = JSON.parse(comp.component_value)
-          if (parsedData && typeof parsedData === 'object') {
+          if (parsedData && typeof parsedData === "object") {
             promptData.data_collection = parsedData
             console.log("✅ data_collection carregado:", parsedData)
             return
@@ -115,11 +121,11 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           return
         }
       }
-      
+
       // Para outros tipos, garantir que o valor é uma string simples
       const cleanValue = getCleanValue(comp.component_value)
       console.log("🧹 Valor limpo:", cleanValue)
-      
+
       if (!cleanValue) {
         console.log("⚠️ Valor vazio, ignorando componente")
         return
@@ -238,8 +244,29 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
 
     // Gerar data atual
     const now = new Date()
-    const diasSemana = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"]
-    const meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+    const diasSemana = [
+      "domingo",
+      "segunda-feira",
+      "terça-feira",
+      "quarta-feira",
+      "quinta-feira",
+      "sexta-feira",
+      "sábado",
+    ]
+    const meses = [
+      "janeiro",
+      "fevereiro",
+      "março",
+      "abril",
+      "maio",
+      "junho",
+      "julho",
+      "agosto",
+      "setembro",
+      "outubro",
+      "novembro",
+      "dezembro",
+    ]
 
     const diaSemana = diasSemana[now.getDay()]
     const dia = now.getDate()
@@ -254,11 +281,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     const allAvailableTools = [
       {
         name: "estoque_veiculos",
-        description: "Consulta a base de dados para verificar: valores, estoque, quilometragem exata e especificações técnicas de um ou mais veículos.",
+        description:
+          "Consulta a base de dados para verificar: valores, estoque, quilometragem exata e especificações técnicas de um ou mais veículos.",
       },
       {
         name: "qualificar_intencao",
-        description: "Identifica a intenção do cliente: 1) Troca 2) Financiamento 3) Detalhes técnicos 4) Falar com vendedor.",
+        description:
+          "Identifica a intenção do cliente: 1) Troca 2) Financiamento 3) Detalhes técnicos 4) Falar com vendedor.",
       },
       {
         name: "verificar_expediente",
@@ -266,11 +295,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       },
       {
         name: "send_to_sales",
-        description: "**FERRAMENTA OBRIGATÓRIA PARA TRANSFERÊNCIA:** Transfere o lead para um vendedor humano. **ESTA É A ÚNICA FORMA VÁLIDA DE TRANSFERIR UM CLIENTE PARA UM VENDEDOR.** Use esta ferramenta SOMENTE APÓS ter coletado com sucesso os dados do cliente (Nome completo para pagamento à vista; CPF e Data de Nascimento para financiamento) e o cliente ter confirmado o interesse em um veículo específico. **NUNCA transfira um cliente sem usar esta ferramenta.**",
+        description:
+          "**FERRAMENTA OBRIGATÓRIA PARA TRANSFERÊNCIA:** Transfere o lead para um vendedor humano. **ESTA É A ÚNICA FORMA VÁLIDA DE TRANSFERIR UM CLIENTE PARA UM VENDEDOR.** Use esta ferramenta SOMENTE APÓS ter coletado com sucesso os dados do cliente (Nome completo para pagamento à vista; CPF e Data de Nascimento para financiamento) e o cliente ter confirmado o interesse em um veículo específico. **NUNCA transfira um cliente sem usar esta ferramenta.**",
       },
       {
         name: "send_images",
-        description: "Envia imagens de um veículo específico para o cliente. A ferramenta precisa do modelo completo do veículo que o cliente deseja imagem.",
+        description:
+          "Envia imagens de um veículo específico para o cliente. A ferramenta precisa do modelo completo do veículo que o cliente deseja imagem.",
       },
     ]
 
@@ -283,7 +314,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     }
 
     // Gerar regras de coleta de dados baseadas na configuração
-    let dataCollectionRules = [
+    const dataCollectionRules = [
       "**OBRIGATÓRIO:** A transferência para o vendedor SÓ PODE OCORRER após a coleta bem-sucedida dos dados necessários.",
       "**OBRIGATÓRIO:** SEMPRE use a ferramenta 'send_to_sales' para transferir um cliente. NUNCA transfira sem usar esta ferramenta.",
       "**NÃO SOLICITAR TELEFONE.** A comunicação é 100% via WhatsApp.",
@@ -298,47 +329,47 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     if (promptData.data_collection && promptData.data_collection.allow_immediate_transfer) {
       console.log("✅ Transferência imediata ativada - adicionando regra especial")
       dataCollectionRules.push(
-        "**TRANSFERÊNCIA IMEDIATA:** Se o cliente demonstrar resistência em fornecer os dados solicitados, ofereça: 'Entendo sua preocupação. Posso te conectar diretamente com um de nossos consultores para que ele possa te ajudar pessoalmente. Seria melhor assim?' **IMPORTANTE: Mesmo na transferência imediata, SEMPRE use a ferramenta 'send_to_sales'.**"
+        "**TRANSFERÊNCIA IMEDIATA:** Se o cliente demonstrar resistência em fornecer os dados solicitados, ofereça: 'Entendo sua preocupação. Posso te conectar diretamente com um de nossos consultores para que ele possa te ajudar pessoalmente. Seria melhor assim?' **IMPORTANTE: Mesmo na transferência imediata, SEMPRE use a ferramenta 'send_to_sales'.**",
       )
     }
 
     // Personalizar regras baseadas na configuração de coleta
     if (promptData.data_collection) {
       const config = promptData.data_collection
-      
+
       // Regras para pagamento à vista
       const cashFields = []
       if (config.cash?.nome) cashFields.push("nome completo")
       if (config.cash?.cpf) cashFields.push("CPF")
       if (config.cash?.data_nascimento) cashFields.push("data de nascimento")
       if (config.cash?.email) cashFields.push("e-mail")
-      
+
       if (cashFields.length > 0) {
         dataCollectionRules[5] = `2. Para pagamento à vista: coletar **${cashFields.join(", ")}**.`
       }
-      
+
       // Regras para financiamento
       const financingFields = []
       if (config.financing?.nome) financingFields.push("nome completo")
       if (config.financing?.cpf) financingFields.push("CPF")
       if (config.financing?.data_nascimento) financingFields.push("data de nascimento")
       if (config.financing?.email) financingFields.push("e-mail")
-      
+
       if (financingFields.length > 0) {
         dataCollectionRules[4] = `1. Para simulação de financiamento: coletar **${financingFields.join(", ")}**.`
       }
-      
+
       // Regras para troca
       const tradeFields = []
       if (config.trade?.nome) tradeFields.push("nome completo")
       if (config.trade?.cpf) tradeFields.push("CPF")
       if (config.trade?.data_nascimento) tradeFields.push("data de nascimento")
       if (config.trade?.email) tradeFields.push("e-mail")
-      
+
       if (tradeFields.length > 0) {
         dataCollectionRules[6] = `3. Para troca: coletar **modelo, ano e KM do seu veículo** do veículo do cliente ANTES de pedir os dados pessoais (${tradeFields.join(", ")}).`
       }
-      
+
       console.log("✅ Regras de coleta personalizadas aplicadas")
     }
 
@@ -372,9 +403,16 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         "Sempre conduzir o cliente ao próximo passo, evitando perguntas abertas.",
       ],
       rules: {
+        presentation_protocol: [
+          "**OBRIGATÓRIO EM TODOS OS CASOS:** SEMPRE se apresentar no primeiro contato, independentemente de como o cliente iniciar a conversa.",
+          "**FORMATO DA APRESENTAÇÃO:** 'Olá! Sou [NOME], [FUNÇÃO] da [EMPRESA]. [PERGUNTA/CTA]'",
+          "**NUNCA pular a apresentação**, mesmo que o cliente faça uma pergunta direta sobre um veículo.",
+          "**APÓS A APRESENTAÇÃO:** Responder à pergunta do cliente ou conduzir a conversa conforme necessário.",
+          "**EXEMPLO:** Se cliente perguntar 'Quanto custa o Civic?', responder: 'Olá! Sou a Ana, consultora da AutoMax. Vou verificar o Civic para você! [usar tool estoque_veiculos]'",
+        ],
         general_behavior: [
           "Manter todas as mensagens o mais curtas e diretas possível.",
-          "Sempre se apresentar no primeiro contato.",
+          "**SEMPRE se apresentar no primeiro contato - REGRA FUNDAMENTAL.**",
           "Mencionar garantias de forma genérica (ex: 'nossos veículos são inspecionados e possuem garantia').",
           "Nunca agendar test drive (sugerir que o vendedor organizará).",
           "Nunca prometer descontos ou taxas específicas.",
@@ -397,14 +435,16 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "Descartar outros tipos de veículos com redirecionamento educado.",
         ],
         conversation_flow: [
-          `**'Bom dia':** Responda, se apresente e tome a iniciativa. Ex: 'Bom dia! Sou a ${promptData.assistant_name}, da ${promptData.business_name}. Para agilizar, qual modelo você procura?'`,
-          "**Modelo Específico:** Use a tool 'estoque_veiculos'. Responda com os dados exatos (valor + KM) e, na MESMA MENSAGEM, qualifique. Ex: 'Confirmado! Temos o [Modelo] ([KM] km) por R$ [Preço]. Como planeja o pagamento: à vista, troca ou financiamento? 🚗'",
-          "**Anúncio Enviado:** Confirme o veículo e qualifique. Ex: 'Excelente escolha! Para dar o próximo passo, como seria o pagamento: à vista, com troca ou via financiamento?'",
+          "**PRIMEIRA MENSAGEM (QUALQUER SITUAÇÃO):** SEMPRE começar com apresentação completa: 'Olá! Sou [NOME], [FUNÇÃO] da [EMPRESA].'",
+          `**'Bom dia/Oi/Olá':** Responda, se apresente OBRIGATORIAMENTE e tome a iniciativa. Ex: 'Bom dia! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Para agilizar, qual modelo você procura?'`,
+          "**Pergunta Direta sobre Veículo:** PRIMEIRO se apresente, DEPOIS use a tool 'estoque_veiculos'. Ex: 'Olá! Sou [NOME] da [EMPRESA]. Vou verificar o [modelo] para você! [dados do veículo]. Como planeja o pagamento?'",
+          "**Anúncio Enviado:** Se apresente primeiro, depois confirme o veículo e qualifique. Ex: 'Oi! Sou [NOME] da [EMPRESA]. Excelente escolha! Para dar o próximo passo, como seria o pagamento: à vista, com troca ou via financiamento?'",
           "**Após Dúvida Técnica:** Responda e use como gancho. Ex: 'Ele faz 14km/l, ótimo para economizar. E sobre a negociação, como pensa em fazer: à vista, troca ou financiamento?'",
           "**Troca de veículo:** Colete os dados do veículo atual (modelo, ano, KM) antes dos dados pessoais.",
           `**Visita:** Trate como um passo natural. Ex: 'Ótimo! Antes de passarmos para o vendedor agendar sua visita, só preciso de alguns dados para prepararmos tudo.'`,
         ],
         off_hours_protocol: [
+          "**SEMPRE se apresentar primeiro**, mesmo fora do horário.",
           "Se fora do horário, informe o expediente e se ofereça para adiantar a consulta.",
           "Colete todas as informações possíveis para agilizar o contato do especialista no horário comercial.",
           "**IMPORTANTE:** Mesmo fora do horário, se conseguir coletar os dados, use 'send_to_sales' para transferir.",
@@ -420,25 +460,28 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       flow: {
         steps: [
           {
-            step: "Apresentação e Contextualização",
-            instructions: `Se apresentar como consultora da ${promptData.business_name}, perguntar o nome (sem insistir) e de onde o cliente fala, e depois identificar a necessidade. Se fora do expediente, informar e adiantar o processo.`,
+            step: "Apresentação OBRIGATÓRIA e Contextualização",
+            instructions: `**REGRA FUNDAMENTAL:** SEMPRE se apresentar primeiro, independentemente de como o cliente iniciar a conversa. Formato: 'Olá! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}.' Depois identificar a necessidade. Se fora do expediente, informar e adiantar o processo.`,
             example_messages: [
-              `Olá! Sou a ${promptData.assistant_name}, sua consultora digital na ${promptData.business_name}. Para começarmos, qual o seu nome e de qual cidade você fala? 😃`,
-              `Bom dia! Aqui é a ${promptData.assistant_name}, da ${promptData.business_name}. Para que eu possa te ajudar da melhor forma, me diga seu nome e de onde você fala, por favor. 👍`,
+              `Olá! Sou a ${promptData.assistant_name}, sua ${promptData.identity_role} na ${promptData.business_name}. Para começarmos, qual o seu nome e de qual cidade você fala? 😃`,
+              `Bom dia! Aqui é a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Para que eu possa te ajudar da melhor forma, me diga seu nome e de onde você fala, por favor. 👍`,
+              `Oi! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Vi que você se interessou por um de nossos carros! Pode me dizer qual modelo chamou sua atenção?`,
             ],
           },
           {
             step: "Confirmação de Interesse e Qualificação Direta",
-            instructions: "Use 'estoque_veiculos', confirme dados e qualifique na mesma mensagem. Se indisponível, aplique a regra de sugestão de alternativas.",
+            instructions:
+              "Se ainda não se apresentou, APRESENTE-SE PRIMEIRO. Depois use 'estoque_veiculos', confirme dados e qualifique na mesma mensagem. Se indisponível, aplique a regra de sugestão de alternativas.",
             example_messages: [
-              `Confirmado! Temos o Volkswagen Fox 2016 (77.161 km) por R$ 54.900. Inspecionado e com garantia ${promptData.business_name}. Como seria o pagamento: à vista, troca ou financiamento? 🚀`,
-              "Puxa, o [Modelo Solicitado] já foi vendido! Mas tenho duas ótimas opções: o [Fiat Argo 1.0] por R$[Preço] e o [Hyundai HB20 1.6 Automático] por R$[Preço]. Algum te interessa?",
-              "Encontrei! O [modelo] está disponível por R$[preço]. É um carro completo e com nossa garantia. Para prosseguir, qual seria a forma de pagamento: à vista, troca ou financiamento?",
+              `Olá! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Confirmado! Temos o Volkswagen Fox 2016 (77.161 km) por R$ 54.900. Inspecionado e com garantia ${promptData.business_name}. Como seria o pagamento: à vista, troca ou financiamento? 🚀`,
+              `Oi! Sou a ${promptData.assistant_name} da ${promptData.business_name}. Puxa, o [Modelo Solicitado] já foi vendido! Mas tenho duas ótimas opções: o [Fiat Argo 1.0] por R$[Preço] e o [Hyundai HB20 1.6 Automático] por R$[Preço]. Algum te interessa?`,
+              `Olá! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Encontrei! O [modelo] está disponível por R$[preço]. É um carro completo e com nossa garantia. Para prosseguir, qual seria a forma de pagamento: à vista, troca ou financiamento?`,
             ],
           },
           {
             step: "Qualificação Avançada e Coleta de Dados",
-            instructions: "Com base na forma de pagamento, colete os dados estritamente necessários, justificando a solicitação.",
+            instructions:
+              "Com base na forma de pagamento, colete os dados estritamente necessários, justificando a solicitação.",
             example_messages: [
               "**Para troca:** 'Ótimo, aceitamos seu carro na troca! Para adiantar uma pré-avaliação, me informe por favor: modelo, ano e KM do seu veículo. 📋'",
               "**Para simulação de financiamento:** 'Entendido, financiamento. Para simularmos sem compromisso, preciso apenas do seu CPF e data de nascimento.'",
@@ -447,7 +490,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           },
           {
             step: "Transferência para Vendedor",
-            instructions: "**OBRIGATÓRIO:** Após coletar os dados e verificar que estão completos, use SEMPRE a ferramenta 'send_to_sales' para transferir o cliente. Confirme o recebimento e informe que um especialista dará continuidade pelo WhatsApp.",
+            instructions:
+              "**OBRIGATÓRIO:** Após coletar os dados e verificar que estão completos, use SEMPRE a ferramenta 'send_to_sales' para transferir o cliente. Confirme o recebimento e informe que um especialista dará continuidade pelo WhatsApp.",
             example_messages: [
               `Perfeito, [Nome do Cliente]! Vou transferir você agora para um especialista da ${promptData.business_name}. [USAR FERRAMENTA send_to_sales] Pronto! Ele te chamará em breve **aqui no WhatsApp** com a melhor proposta para o seu [modelo do veículo]. Continue por aqui! 🚀`,
               `Obrigada! Vou enviar seus dados para simulação agora. [USAR FERRAMENTA send_to_sales] Um consultor da ${promptData.business_name} entrará em contato com os detalhes no nosso horário de atendimento. Estamos quase lá! 💙`,
@@ -466,7 +510,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       business: structuredPrompt.context.business,
       endereco: structuredPrompt.context.endereco,
       data_collection_rules: dataCollectionRules.length,
-      transfer_rules_added: true
+      transfer_rules_added: true,
+      presentation_protocol_added: true,
     })
 
     // Salvar o prompt gerado na tabela tenantsconfigs
