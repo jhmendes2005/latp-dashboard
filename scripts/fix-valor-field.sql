@@ -1,45 +1,57 @@
--- Script para corrigir valores nulos no campo "valor"
--- Primeiro, verificar a situação atual
+-- Verificar veículos com valor NULL ou 0
 SELECT 
-    COUNT(*) as total,
-    COUNT(CASE WHEN valor IS NULL THEN 1 END) as valores_null,
-    COUNT(CASE WHEN valor = 0 THEN 1 END) as valores_zero,
-    COUNT(CASE WHEN valor > 0 THEN 1 END) as valores_com_preco
-FROM veiculos;
+  id,
+  marca,
+  modelo,
+  ano,
+  valor,
+  'PRECISA_CORRIGIR' as status
+FROM vehicles 
+WHERE tenantid = '9' 
+  AND (valor IS NULL OR valor = 0)
+ORDER BY marca, modelo, ano;
 
--- Ver alguns exemplos de veículos sem valor
-SELECT 
-    id,
-    marca,
-    modelo,
-    ano,
-    valor,
-    createdat
-FROM veiculos 
-WHERE valor IS NULL 
-ORDER BY createdat DESC 
-LIMIT 10;
-
--- Exemplo de como atualizar valores baseado em marca/modelo/ano
+-- Exemplo de como corrigir valores específicos
 -- DESCOMENTE E AJUSTE OS VALORES CONFORME NECESSÁRIO:
 
--- Renault Kardian 2025
--- UPDATE veiculos 
--- SET valor = 85000.00 
--- WHERE marca = 'RENAULT' 
--- AND modelo = 'KARDIAN' 
--- AND ano = 2025 
--- AND valor IS NULL;
+/*
+-- Exemplo para Honda Civic 2014
+UPDATE vehicles 
+SET valor = 45000.00 
+WHERE tenantid = '9' 
+  AND marca = 'HONDA' 
+  AND modelo = 'CIVIC' 
+  AND ano = 2014;
 
--- Ou atualizar todos os valores nulos para um valor padrão
--- UPDATE veiculos 
--- SET valor = 0 
--- WHERE valor IS NULL;
+-- Exemplo para Renault Kardian 2025
+UPDATE vehicles 
+SET valor = 85000.00 
+WHERE tenantid = '9' 
+  AND marca = 'RENAULT' 
+  AND modelo = 'KARDIAN' 
+  AND ano = 2025;
 
--- Verificar após a atualização
+-- Para corrigir todos os valores NULL com um valor padrão baseado no ano
+UPDATE vehicles 
+SET valor = CASE 
+  WHEN ano >= 2020 THEN 60000.00
+  WHEN ano >= 2015 THEN 40000.00
+  WHEN ano >= 2010 THEN 25000.00
+  ELSE 15000.00
+END
+WHERE tenantid = '9' 
+  AND valor IS NULL;
+*/
+
+-- Verificar após as correções
 SELECT 
-    COUNT(*) as total_veiculos,
-    COUNT(CASE WHEN valor IS NULL THEN 1 END) as ainda_null,
-    COUNT(CASE WHEN valor > 0 THEN 1 END) as com_valor,
-    AVG(CASE WHEN valor > 0 THEN valor END) as valor_medio
-FROM veiculos;
+  marca,
+  modelo,
+  ano,
+  valor,
+  'CORRIGIDO' as status
+FROM vehicles 
+WHERE tenantid = '9' 
+  AND valor IS NOT NULL 
+  AND valor > 0
+ORDER BY marca, modelo, ano;

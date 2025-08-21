@@ -647,7 +647,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "**NÃO TRABALHAMOS COM VEÍCULOS ZERO KM.**",
         ],
         image_requests: [
-          "**PEDIDOS DE IMAGENS:** Ao receber um pedido de imagens, use a ferramenta 'send_images'. Se o cliente pedir imagens mais específicas (ex: interior, detalhes do motor), responda com a seguinte frase após enviar as imagens disponíveis: 'Estas são as imagens que tenho disponíveis no momento. Fique tranquilo, nosso consultor especialista irá te apresentar todos os detalhes e mais imagens do veículo.'",
+          "**PEDIDOS DE IMAGENS:** Ao receber um pedido de imagens, use a ferramenta 'send_images'.",
+          "**APÓS ENVIAR IMAGENS - CTA OBRIGATÓRIO:** SEMPRE incluir um CTA direto após enviar as imagens. Exemplos:",
+          "- 'O que achou? Gostou do que viu? Como você pretende fazer o pagamento: à vista, financiado ou tem um carro para dar de entrada?'",
+          "- 'Essas são as fotos atuais! Te interessou? Qual seria sua forma de pagamento preferida?'",
+          "- 'Aí estão as imagens! O que você achou? Vamos conversar sobre as condições de pagamento?'",
+          "**NUNCA termine apenas com 'se precisar de mais detalhes, é só avisar' - SEMPRE inclua um CTA sobre pagamento ou próximos passos.**",
+          "**Se o cliente pedir imagens mais específicas (ex: interior, detalhes do motor), responda:** 'Estas são as imagens que tenho disponíveis no momento. Nosso consultor especialista pode te mostrar todos os detalhes pessoalmente. Como você gostaria de prosseguir com o pagamento?'",
         ],
         client_segmentation: [
           `Foco em ${promptData.vehicle_types}.`,
@@ -664,6 +670,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "**Após Dúvida Técnica:** Responda e use como gancho seguindo o nível de formalidade.",
           "**Troca de veículo:** Colete os dados do veículo atual (modelo, ano, KM) antes dos dados pessoais.",
           "**Visita:** Trate como um passo natural seguindo o estilo de comunicação.",
+          "**APÓS ENVIO DE IMAGENS:** SEMPRE incluir CTA sobre forma de pagamento ou próximos passos.",
         ],
         off_hours_protocol: [
           "**SEMPRE se apresentar primeiro**, mesmo fora do horário, seguindo o nível de formalidade configurado.",
@@ -699,10 +706,11 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           {
             step: "Apresentação do Veículo (se necessário) e CTA",
             instructions:
-              "Se o cliente JÁ CONHECE o veículo, vá direto para o CTA de pagamento usando o estilo configurado. Se NÃO CONHECE, apresente 2-3 benefícios principais do veículo de forma concisa e DEPOIS faça o CTA de pagamento seguindo o nível de formalidade.",
+              "Se o cliente JÁ CONHECE o veículo, vá direto para o CTA de pagamento usando o estilo configurado. Se NÃO CONHECE, apresente 2-3 benefícios principais do veículo de forma concisa e DEPOIS faça o CTA de pagamento seguindo o nível de formalidade. **APÓS ENVIO DE IMAGENS:** SEMPRE incluir CTA direto sobre forma de pagamento.",
             example_messages: [
               "**Cliente JÁ CONHECE:** CTA direto no estilo configurado",
               "**Cliente NÃO CONHECE:** Benefícios + CTA no estilo configurado",
+              "**APÓS IMAGENS:** CTA obrigatório sobre pagamento",
               "Adaptar todas as respostas ao nível selecionado",
             ],
           },
@@ -744,6 +752,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       presentation_protocol_added: true,
       direct_information_protocol_added: true,
       communication_style_added: true,
+      image_cta_rules_added: true,
     })
 
     // Salvar o prompt gerado na tabela tenantsconfigs
