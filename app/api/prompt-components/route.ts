@@ -49,50 +49,45 @@ export async function POST(request: NextRequest) {
       tenant_id,
       component_type,
       component_key,
-      component_value: typeof component_value === 'object' ? 'OBJECT' : component_value,
+      component_value: typeof component_value === "object" ? "OBJECT" : component_value,
       is_active,
     })
 
     // Validações
     if (!tenant_id || !component_type || !component_key) {
-      return NextResponse.json(
-        { error: "tenant_id, component_type e component_key são obrigatórios" },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: "tenant_id, component_type e component_key são obrigatórios" }, { status: 400 })
     }
 
     // Preparar valor para salvamento
     let valueToSave = component_value
 
     // Para data_collection, permitir objeto e converter para JSON
-    if (component_type === 'data_collection') {
-      if (typeof component_value === 'object') {
+    if (component_type === "data_collection") {
+      if (typeof component_value === "object") {
         valueToSave = JSON.stringify(component_value)
         console.log("📋 Convertendo data_collection para JSON:", valueToSave)
       }
     } else {
       // Para outros tipos, garantir que é string simples
-      if (typeof component_value !== 'string') {
-        return NextResponse.json(
-          { error: "Valor deve ser uma string para este tipo de componente" },
-          { status: 400 }
-        )
+      if (typeof component_value !== "string") {
+        return NextResponse.json({ error: "Valor deve ser uma string para este tipo de componente" }, { status: 400 })
       }
 
       const cleanValue = String(component_value).trim()
-      if (!cleanValue) {
+
+      // Para campos de comunicação e apresentação, permitir valores vazios
+      if ((component_type === "communication" || component_type === "presentation") && !cleanValue) {
+        console.log("⚠️ Campo de comunicação/apresentação vazio, salvando como string vazia")
+        valueToSave = ""
+      } else if (!cleanValue && component_type !== "communication" && component_type !== "presentation") {
         return NextResponse.json({ error: "Valor não pode estar vazio" }, { status: 400 })
+      } else {
+        // Rejeitar JSON aninhado
+        if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
+          return NextResponse.json({ error: "Valor não pode conter estruturas JSON aninhadas" }, { status: 400 })
+        }
+        valueToSave = cleanValue
       }
-
-      // Rejeitar JSON aninhado
-      if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
-        return NextResponse.json(
-          { error: "Valor não pode conter estruturas JSON aninhadas" },
-          { status: 400 }
-        )
-      }
-
-      valueToSave = cleanValue
     }
 
     // Verificar se já existe um componente com a mesma chave

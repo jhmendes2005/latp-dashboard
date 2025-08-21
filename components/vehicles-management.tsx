@@ -18,7 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Edit, Trash2, Search, X, ChevronDown } from "lucide-react"
+import { Plus, Edit, Trash2, Search, X, ChevronDown, AlertTriangle } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
 interface Vehicle {
@@ -34,6 +34,7 @@ interface Vehicle {
   cambio?: string
   km?: number
   preco?: number
+  valor?: number
   imagens?: string[]
   ativo?: boolean
   createdat?: string
@@ -95,6 +96,27 @@ export default function VehiclesManagement() {
     try {
       const response = await fetch("/api/vehicles")
       const data = await response.json()
+      console.log("🚗 Dados recebidos do backend:", data?.slice(0, 2))
+
+      // Log detalhado dos primeiros veículos
+      if (data && data.length > 0) {
+        console.log("🔍 Análise detalhada dos primeiros veículos:")
+        data.slice(0, 3).forEach((vehicle: Vehicle, index: number) => {
+          console.log(`Veículo ${index + 1}:`, {
+            id: vehicle.id,
+            valor: vehicle.valor,
+            preco: vehicle.preco,
+            valor_tipo: typeof vehicle.valor,
+            preco_tipo: typeof vehicle.preco,
+            valor_eh_zero: vehicle.valor === 0,
+            valor_eh_null: vehicle.valor === null,
+            combustivel: vehicle.combustivel,
+            marca: vehicle.marca,
+            modelo: vehicle.modelo,
+          })
+        })
+      }
+
       setVehicles(data || [])
     } catch (err) {
       console.error("Erro ao buscar veículos:", err)
@@ -219,7 +241,7 @@ export default function VehiclesManagement() {
       ano: vehicle.ano || new Date().getFullYear(),
       cambio: vehicle.cambio || "",
       km: vehicle.km || 0,
-      preco: vehicle.preco || 0,
+      preco: vehicle.preco || vehicle.valor || 0, // Usar preco ou valor
       imagens: vehicle.imagens || [],
     })
     setIsDialogOpen(true)
@@ -253,21 +275,80 @@ export default function VehiclesManagement() {
     return tenant ? tenant.tenantname : tenantid
   }
 
-  // Helper function to format currency safely
-  const formatCurrency = (value?: number) => {
-    if (value === null || value === undefined || isNaN(value)) {
-      return "-"
+  // Helper function to format currency
+  const formatCurrency = (vehicle: Vehicle) => {
+    // Usar valor ou preco (para compatibilidade)
+    const value = vehicle.valor !== undefined ? vehicle.valor : vehicle.preco
+
+    console.log("💰 Formatando valor:", {
+      vehicle_id: vehicle.id,
+      valor: vehicle.valor,
+      preco: vehicle.preco,
+      value_usado: value,
+      tipo: typeof value,
+      eh_numero: typeof value === "number",
+      eh_zero: value === 0,
+      eh_null: value === null,
+      eh_undefined: value === undefined,
+    })
+
+    // Se o valor é null ou undefined
+    if (value === null || value === undefined) {
+      console.log("💰 Valor nulo/undefined, retornando 'Preço não informado'")
+      return "Preço não informado"
     }
-    return `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`
+
+    // Converter para número se necessário
+    let numValue: number
+    if (typeof value === "number") {
+      numValue = value
+    } else {
+      numValue = Number.parseFloat(String(value))
+    }
+
+    // Se não é um número válido
+    if (isNaN(numValue)) {
+      console.log("💰 Valor inválido (NaN), retornando 'Preço inválido'")
+      return "Preço inválido"
+    }
+
+    // Se é zero, mostrar como "A consultar"
+    if (numValue === 0) {
+      console.log("💰 Valor é zero, retornando 'A consultar'")
+      return "A consultar"
+    }
+
+    // Formatar o valor
+    const formatted = new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    }).format(numValue)
+
+    console.log("💰 Valor formatado:", formatted)
+    return formatted
+  }
+
+  // Helper function to display fuel type
+  const displayFuelType = (fuel?: string | null) => {
+    if (!fuel || fuel.trim() === "" || fuel === "null") {
+      return "Não informado"
+    }
+    return fuel
   }
 
   // Helper function to format number safely
-  const formatNumber = (value?: number) => {
-    if (value === null || value === undefined || isNaN(value)) {
-      return "-"
+  const formatNumber = (value?: number | null) => {
+    if (value === null || value === undefined || isNaN(Number(value))) {
+      return "0"
     }
-    return value.toLocaleString("pt-BR")
+    return Number(value).toLocaleString("pt-BR")
   }
+
+  // Count vehicles with missing prices
+  const vehiclesWithoutPrice = vehicles.filter((v) => {
+    const value = v.valor !== undefined ? v.valor : v.preco
+    return value === null || value === undefined || value === 0
+  }).length
 
   if (loading) {
     return (
@@ -521,6 +602,17 @@ export default function VehiclesManagement() {
         </div>
       </CardHeader>
       <CardContent>
+        {/* Alert for vehicles without price */}
+        {vehiclesWithoutPrice > 0 && (
+          <Alert className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              <strong>Atenção:</strong> {vehiclesWithoutPrice} veículos não possuem valor informado no banco de dados.
+              Execute o script de correção para resolver este problema.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Search and Filter Section */}
         <div className="mb-6 space-y-4">
           <div className="flex flex-col md:flex-row gap-4">
@@ -584,33 +676,44 @@ export default function VehiclesManagement() {
               <TableHead>Cor</TableHead>
               <TableHead>KM</TableHead>
               <TableHead>Valor</TableHead>
+              <TableHead>Combustível</TableHead>
               <TableHead>Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {displayedVehicles.map((vehicle) => (
-              <TableRow key={vehicle.id}>
-                <TableCell className="font-medium">{vehicle.id}</TableCell>
-                <TableCell>{getTenantName(vehicle.tenantid)}</TableCell>
-                <TableCell>
-                  {vehicle.marca} {vehicle.modelo}
-                </TableCell>
-                <TableCell>{vehicle.ano}</TableCell>
-                <TableCell>{vehicle.cor}</TableCell>
-                <TableCell>{formatNumber(vehicle.km)}</TableCell>
-                <TableCell>{formatCurrency(vehicle.preco)}</TableCell>
-                <TableCell>
-                  <div className="flex space-x-2">
-                    <Button variant="outline" size="sm" onClick={() => handleEdit(vehicle)}>
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => handleDelete(vehicle.id)}>
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+            {displayedVehicles.map((vehicle) => {
+              const value = vehicle.valor !== undefined ? vehicle.valor : vehicle.preco
+              return (
+                <TableRow key={vehicle.id}>
+                  <TableCell className="font-medium">{vehicle.id}</TableCell>
+                  <TableCell>{getTenantName(vehicle.tenantid)}</TableCell>
+                  <TableCell>
+                    {vehicle.marca} {vehicle.modelo}
+                  </TableCell>
+                  <TableCell>{vehicle.ano}</TableCell>
+                  <TableCell>{vehicle.cor}</TableCell>
+                  <TableCell>{formatNumber(vehicle.km)} km</TableCell>
+                  <TableCell
+                    className={`font-medium ${
+                      value === null || value === undefined || value === 0 ? "text-orange-600" : "text-green-600"
+                    }`}
+                  >
+                    {formatCurrency(vehicle)}
+                  </TableCell>
+                  <TableCell>{displayFuelType(vehicle.combustivel)}</TableCell>
+                  <TableCell>
+                    <div className="flex space-x-2">
+                      <Button variant="outline" size="sm" onClick={() => handleEdit(vehicle)}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => handleDelete(vehicle.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </Table>
 

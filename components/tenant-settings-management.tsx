@@ -11,7 +11,25 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
-import { Settings, User, MessageSquare, Building, Database, Eye, Save, CheckCircle, AlertCircle, Wrench, FileText, CreditCard, RefreshCw, Copy, UserX, Car } from 'lucide-react'
+import {
+  Settings,
+  User,
+  MessageSquare,
+  Building,
+  Database,
+  Eye,
+  Save,
+  CheckCircle,
+  AlertCircle,
+  Wrench,
+  FileText,
+  CreditCard,
+  RefreshCw,
+  Copy,
+  UserX,
+  Car,
+  Info,
+} from "lucide-react"
 import { toast } from "@/hooks/use-toast"
 import { Checkbox } from "@/components/ui/checkbox"
 
@@ -46,6 +64,19 @@ interface DataCollectionConfig {
     email: boolean
   }
   allow_immediate_transfer: boolean
+  warn_different_trade_values: boolean
+}
+
+interface CommunicationConfig {
+  formality_level: string
+  use_slang: string
+  communication_style: string
+}
+
+interface PresentationConfig {
+  greeting_style: string
+  ask_name_immediately: boolean
+  welcome_message: string
 }
 
 export default function TenantSettingsManagement({ tenantConfig }: TenantSettingsProps) {
@@ -68,6 +99,18 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
     response_length: "",
   })
 
+  const [communication, setCommunication] = useState<CommunicationConfig>({
+    formality_level: "",
+    use_slang: "",
+    communication_style: "",
+  })
+
+  const [presentation, setPresentation] = useState<PresentationConfig>({
+    greeting_style: "",
+    ask_name_immediately: false,
+    welcome_message: "",
+  })
+
   const [business, setBusiness] = useState({
     address: "",
     hours: "",
@@ -83,6 +126,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
     financing: { nome: true, cpf: true, data_nascimento: true, email: false },
     trade: { nome: true, cpf: false, data_nascimento: false, email: false },
     allow_immediate_transfer: false,
+    warn_different_trade_values: true,
   })
 
   const [availableTools, setAvailableTools] = useState<any[]>([])
@@ -111,18 +155,20 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
       if (data.components && data.components.length > 0) {
         console.log("📋 Processando", data.components.length, "componentes:")
-        
+
         // Processar cada componente individualmente
         data.components.forEach((component: any) => {
-          console.log(`🔧 Componente: ${component.component_type}.${component.component_key} = "${component.component_value}"`)
-          
+          console.log(
+            `🔧 Componente: ${component.component_type}.${component.component_key} = "${component.component_value}"`,
+          )
+
           // Para data_collection, tentar fazer parse do JSON
-          if (component.component_type === 'data_collection' && component.component_key === 'data_collection') {
+          if (component.component_type === "data_collection" && component.component_key === "data_collection") {
             try {
               const parsedData = JSON.parse(component.component_value)
-              if (parsedData && typeof parsedData === 'object') {
+              if (parsedData && typeof parsedData === "object") {
                 console.log("✅ Carregando configuração de coleta de dados:", parsedData)
-                setDataCollection(prev => ({ ...prev, ...parsedData }))
+                setDataCollection((prev) => ({ ...prev, ...parsedData }))
                 return
               }
             } catch (e) {
@@ -130,19 +176,19 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
               return
             }
           }
-          
+
           // Para outros tipos, limpar JSON se houver
           let cleanValue = String(component.component_value || "").trim()
           if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
             console.warn("⚠️ Valor JSON detectado, tentando extrair:", cleanValue)
             try {
               const parsed = JSON.parse(cleanValue)
-              if (typeof parsed === 'string') {
+              if (typeof parsed === "string") {
                 cleanValue = parsed
-              } else if (parsed && typeof parsed === 'object') {
+              } else if (parsed && typeof parsed === "object") {
                 // Extrair primeiro valor string encontrado
                 const values = Object.values(parsed)
-                const firstString = values.find(v => typeof v === 'string' && v.length > 0)
+                const firstString = values.find((v) => typeof v === "string" && v.length > 0)
                 cleanValue = firstString ? String(firstString) : ""
               }
             } catch (e) {
@@ -163,46 +209,72 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
             case "identity":
               if (component.component_key === "name" || component.component_key === "assistant_name") {
                 console.log("✅ Atualizando identity.name:", cleanValue)
-                setIdentity(prev => ({ ...prev, name: cleanValue }))
+                setIdentity((prev) => ({ ...prev, name: cleanValue }))
               } else if (component.component_key === "role" || component.component_key === "identity") {
                 console.log("✅ Atualizando identity.role:", cleanValue)
-                setIdentity(prev => ({ ...prev, role: cleanValue }))
+                setIdentity((prev) => ({ ...prev, role: cleanValue }))
               } else if (component.component_key === "company" || component.component_key === "business_name") {
                 console.log("✅ Atualizando identity.company:", cleanValue)
-                setIdentity(prev => ({ ...prev, company: cleanValue }))
+                setIdentity((prev) => ({ ...prev, company: cleanValue }))
               }
               break
 
             case "personality":
               if (component.component_key === "tone") {
                 console.log("✅ Atualizando personality.tone:", cleanValue)
-                setPersonality(prev => ({ ...prev, tone: cleanValue }))
+                setPersonality((prev) => ({ ...prev, tone: cleanValue }))
               } else if (component.component_key === "emojis") {
                 console.log("✅ Atualizando personality.emojis:", cleanValue)
-                setPersonality(prev => ({ ...prev, emojis: cleanValue }))
+                setPersonality((prev) => ({ ...prev, emojis: cleanValue }))
               } else if (component.component_key === "response_length") {
                 console.log("✅ Atualizando personality.response_length:", cleanValue)
-                setPersonality(prev => ({ ...prev, response_length: cleanValue }))
+                setPersonality((prev) => ({ ...prev, response_length: cleanValue }))
+              }
+              break
+
+            case "communication":
+              if (component.component_key === "formality_level") {
+                console.log("✅ Atualizando communication.formality_level:", cleanValue)
+                setCommunication((prev) => ({ ...prev, formality_level: cleanValue }))
+              } else if (component.component_key === "use_slang") {
+                console.log("✅ Atualizando communication.use_slang:", cleanValue)
+                setCommunication((prev) => ({ ...prev, use_slang: cleanValue }))
+              } else if (component.component_key === "communication_style") {
+                console.log("✅ Atualizando communication.communication_style:", cleanValue)
+                setCommunication((prev) => ({ ...prev, communication_style: cleanValue }))
+              }
+              break
+
+            case "presentation":
+              if (component.component_key === "greeting_style") {
+                console.log("✅ Atualizando presentation.greeting_style:", cleanValue)
+                setPresentation((prev) => ({ ...prev, greeting_style: cleanValue }))
+              } else if (component.component_key === "ask_name_immediately") {
+                console.log("✅ Atualizando presentation.ask_name_immediately:", cleanValue === "true")
+                setPresentation((prev) => ({ ...prev, ask_name_immediately: cleanValue === "true" }))
+              } else if (component.component_key === "welcome_message") {
+                console.log("✅ Atualizando presentation.welcome_message:", cleanValue)
+                setPresentation((prev) => ({ ...prev, welcome_message: cleanValue }))
               }
               break
 
             case "business":
               if (component.component_key === "address" || component.component_key === "endereco") {
                 console.log("✅ Atualizando business.address:", cleanValue)
-                setBusiness(prev => ({ ...prev, address: cleanValue }))
+                setBusiness((prev) => ({ ...prev, address: cleanValue }))
               } else if (component.component_key === "hours" || component.component_key === "horario_funcionamento") {
                 console.log("✅ Atualizando business.hours:", cleanValue)
-                setBusiness(prev => ({ ...prev, hours: cleanValue }))
+                setBusiness((prev) => ({ ...prev, hours: cleanValue }))
               }
               break
 
             case "vehicle_types":
               if (component.component_key === "types") {
                 console.log("✅ Atualizando vehicleTypes.types:", cleanValue)
-                setVehicleTypes(prev => ({ ...prev, types: cleanValue }))
+                setVehicleTypes((prev) => ({ ...prev, types: cleanValue }))
               } else if (component.component_key === "focus") {
                 console.log("✅ Atualizando vehicleTypes.focus:", cleanValue)
-                setVehicleTypes(prev => ({ ...prev, focus: cleanValue }))
+                setVehicleTypes((prev) => ({ ...prev, focus: cleanValue }))
               }
               break
 
@@ -247,13 +319,15 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         {
           id: 4,
           name: "estoque_veiculos",
-          description: "Consulta a base de dados para verificar valores, estoque, quilometragem exata e especificações técnicas de veículos",
+          description:
+            "Consulta a base de dados para verificar valores, estoque, quilometragem exata e especificações técnicas de veículos",
           category: "estoque",
         },
         {
           id: 5,
           name: "qualificar_intencao",
-          description: "Identifica a intenção do cliente: Troca, Financiamento, Detalhes técnicos ou Falar com vendedor",
+          description:
+            "Identifica a intenção do cliente: Troca, Financiamento, Detalhes técnicos ou Falar com vendedor",
           category: "qualificacao",
         },
         {
@@ -288,21 +362,26 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
       // Para data_collection, permitir objeto
       let valueToSave = componentValue
-      if (componentType === 'data_collection') {
+      if (componentType === "data_collection") {
         // Manter como objeto para ser convertido para JSON na API
         console.log("📋 Salvando data_collection como objeto:", componentValue)
       } else {
         // Para outros tipos, garantir que é string
         const cleanValue = String(componentValue || "").trim()
-        if (!cleanValue) {
-          throw new Error("Valor não pode estar vazio")
-        }
 
-        // Garantir que não é JSON
-        if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
-          throw new Error("Valor não pode conter estruturas JSON")
+        // Para campos de comunicação e apresentação, permitir valores vazios
+        if ((componentType === "communication" || componentType === "presentation") && !cleanValue) {
+          console.log("⚠️ Campo de comunicação/apresentação vazio, salvando como string vazia")
+          valueToSave = ""
+        } else if (!cleanValue && componentType !== "communication" && componentType !== "presentation") {
+          throw new Error("Valor não pode estar vazio")
+        } else {
+          // Garantir que não é JSON
+          if (cleanValue.includes('{"') || cleanValue.includes('"}')) {
+            throw new Error("Valor não pode conter estruturas JSON")
+          }
+          valueToSave = cleanValue
         }
-        valueToSave = cleanValue
       }
 
       const response = await fetch("/api/prompt-components", {
@@ -393,6 +472,57 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       toast({
         title: "Erro",
         description: error instanceof Error ? error.message : "Erro ao salvar personalidade",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveCommunication = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando estilo de comunicação:", communication)
+
+      // Remover validação obrigatória - permitir campos vazios
+      await saveComponent("communication", "formality_level", communication.formality_level)
+      await saveComponent("communication", "use_slang", communication.use_slang)
+      await saveComponent("communication", "communication_style", communication.communication_style)
+
+      toast({
+        title: "Sucesso",
+        description: "Estilo de comunicação salvo com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar comunicação:", error)
+      toast({
+        title: "Erro",
+        description: error instanceof Error ? error.message : "Erro ao salvar comunicação",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const savePresentation = async () => {
+    try {
+      setSaving(true)
+      console.log("💾 Salvando protocolo de apresentação:", presentation)
+
+      await saveComponent("presentation", "greeting_style", presentation.greeting_style)
+      await saveComponent("presentation", "ask_name_immediately", presentation.ask_name_immediately.toString())
+      await saveComponent("presentation", "welcome_message", presentation.welcome_message)
+
+      toast({
+        title: "Sucesso",
+        description: "Protocolo de apresentação salvo com sucesso!",
+      })
+    } catch (error) {
+      console.error("Erro ao salvar apresentação:", error)
+      toast({
+        title: "Erro",
+        description: error instanceof Error ? error.message : "Erro ao salvar apresentação",
         variant: "destructive",
       })
     } finally {
@@ -542,9 +672,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
     try {
       console.log("🔧 Alternando ferramenta:", toolName, enabled)
 
-      const updatedTools = tenantTools.map((tool) => 
-        tool.tool_name === toolName ? { ...tool, enabled } : tool
-      )
+      const updatedTools = tenantTools.map((tool) => (tool.tool_name === toolName ? { ...tool, enabled } : tool))
       setTenantTools(updatedTools)
 
       toast({
@@ -563,7 +691,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
 
   const updateDataCollection = (saleType: keyof DataCollectionConfig, field: string, value: boolean) => {
     console.log("🔧 Atualizando coleta de dados:", saleType, field, value)
-    
+
     if (saleType === "allow_immediate_transfer") {
       setDataCollection((prev) => {
         const updated = {
@@ -573,12 +701,23 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         console.log("✅ Nova configuração de coleta:", updated)
         return updated
       })
+    } else if (saleType === "warn_different_trade_values") {
+      setDataCollection((prev) => {
+        const updated = {
+          ...prev,
+          warn_different_trade_values: value,
+        }
+        console.log("✅ Nova configuração de aviso de troca:", updated)
+        return updated
+      })
     } else {
       setDataCollection((prev) => {
         const updated = {
           ...prev,
           [saleType]: {
-            ...prev[saleType as keyof Omit<DataCollectionConfig, "allow_immediate_transfer">],
+            ...prev[
+              saleType as keyof Omit<DataCollectionConfig, "allow_immediate_transfer" | "warn_different_trade_values">
+            ],
             [field]: value,
           },
         }
@@ -626,7 +765,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-7">
+        <TabsList className="grid w-full grid-cols-9">
           <TabsTrigger value="identity" className="flex items-center gap-2">
             <User className="w-4 h-4" />
             Identidade
@@ -634,6 +773,14 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
           <TabsTrigger value="personality" className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4" />
             Personalidade
+          </TabsTrigger>
+          <TabsTrigger value="communication" className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" />
+            Comunicação
+          </TabsTrigger>
+          <TabsTrigger value="presentation" className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" />
+            Apresentação
           </TabsTrigger>
           <TabsTrigger value="business" className="flex items-center gap-2">
             <Building className="w-4 h-4" />
@@ -746,6 +893,131 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
           </Card>
         </TabsContent>
 
+        <TabsContent value="communication" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Estilo de Comunicação</CardTitle>
+              <CardDescription>Configure o nível de formalidade e uso de gírias na comunicação</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="formality_level">Nível de Formalidade</Label>
+                <select
+                  id="formality_level"
+                  value={communication.formality_level}
+                  onChange={(e) => setCommunication({ ...communication, formality_level: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Selecione o nível (opcional)</option>
+                  <option value="formal">Formal - Tratamento respeitoso e profissional</option>
+                  <option value="semiformal">Semi-formal - Equilibrio entre profissional e descontraído</option>
+                  <option value="informal">Informal - Comunicação descontraída com gírias</option>
+                  <option value="muito_informal">Muito Informal - Linguagem jovem com muitas gírias</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="use_slang">Uso de Gírias e Expressões</Label>
+                <Textarea
+                  id="use_slang"
+                  value={communication.use_slang}
+                  onChange={(e) => setCommunication({ ...communication, use_slang: e.target.value })}
+                  placeholder="Ex: Usar 'cara', 'mano', 'top', 'massa', 'show', 'beleza', etc."
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="communication_style">Estilo de Comunicação Específico</Label>
+                <Textarea
+                  id="communication_style"
+                  value={communication.communication_style}
+                  onChange={(e) => setCommunication({ ...communication, communication_style: e.target.value })}
+                  placeholder="Ex: Comunicação jovem, descontraída, como um amigo que entende de carros..."
+                  rows={3}
+                />
+              </div>
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  <strong>Dica:</strong> A comunicação informal pode criar mais proximidade com clientes jovens, mas
+                  mantenha sempre o profissionalismo nas informações técnicas e comerciais.
+                </AlertDescription>
+              </Alert>
+              <Button onClick={saveCommunication} disabled={saving} className="w-full">
+                {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                Salvar Estilo de Comunicação
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="presentation" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Protocolo de Apresentação</CardTitle>
+              <CardDescription>Configure como a IA se apresenta no primeiro contato</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="greeting_style">Estilo de Saudação</Label>
+                <select
+                  id="greeting_style"
+                  value={presentation.greeting_style}
+                  onChange={(e) => setPresentation({ ...presentation, greeting_style: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Selecione o estilo (opcional)</option>
+                  <option value="direct_name">
+                    Direto ao nome - "Olá! Seja bem-vindo. Me chamo [NOME] e sou [FUNÇÃO]. Qual é seu nome?"
+                  </option>
+                  <option value="helpful_offer">
+                    Oferta de ajuda - "Oi! Sou [NOME], [FUNÇÃO] da [EMPRESA]. Como posso te ajudar?"
+                  </option>
+                  <option value="warm_welcome">
+                    Boas-vindas calorosas - "Olá! Seja bem-vindo à [EMPRESA]. Me chamo [NOME] e sou [FUNÇÃO]."
+                  </option>
+                  <option value="custom">Personalizado - usar mensagem customizada abaixo</option>
+                </select>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="ask_name_immediately"
+                  checked={presentation.ask_name_immediately}
+                  onCheckedChange={(checked) => setPresentation({ ...presentation, ask_name_immediately: checked })}
+                />
+                <Label htmlFor="ask_name_immediately">Sempre perguntar o nome do cliente na apresentação</Label>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="welcome_message">Mensagem de Apresentação Personalizada</Label>
+                <Textarea
+                  id="welcome_message"
+                  value={presentation.welcome_message}
+                  onChange={(e) => setPresentation({ ...presentation, welcome_message: e.target.value })}
+                  placeholder="Ex: Olá! Seja bem-vindo à Boni Multimarcas. Me chamo Larissa e sou consultora comercial. Qual é seu nome, por gentileza?"
+                  rows={3}
+                />
+                <p className="text-sm text-gray-500">
+                  Use [NOME], [FUNÇÃO] e [EMPRESA] como placeholders que serão substituídos automaticamente.
+                </p>
+              </div>
+
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  <strong>Dica:</strong> O estilo "Direto ao nome" é mais eficaz para qualificação rápida, enquanto
+                  "Oferta de ajuda" é mais consultivo.
+                </AlertDescription>
+              </Alert>
+
+              <Button onClick={savePresentation} disabled={saving} className="w-full">
+                {saving ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                Salvar Protocolo de Apresentação
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="business" className="space-y-4">
           <Card>
             <CardHeader>
@@ -844,6 +1116,35 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
                       <strong>Quando ativado:</strong> Se o cliente demonstrar resistência em fornecer os dados
                       solicitados, o assistente oferecerá a opção de transferir imediatamente para um vendedor humano,
                       sem insistir na coleta de dados.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Info className="w-5 h-5 text-blue-600" />
+                  <h3 className="text-lg font-semibold">Aviso sobre Valores de Troca</h3>
+                </div>
+                <div className="pl-7 space-y-3">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="warn_different_trade_values"
+                      checked={dataCollection.warn_different_trade_values}
+                      onCheckedChange={(checked) => updateDataCollection("warn_different_trade_values", "", !!checked)}
+                    />
+                    <Label htmlFor="warn_different_trade_values" className="text-sm">
+                      Avisar ao cliente que o valor na troca pode ser diferente do valor de venda
+                    </Label>
+                  </div>
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>
+                      <strong>Quando ativado:</strong> Ao informar o preço de um veículo, o assistente incluirá um aviso
+                      de que "para troca, o valor pode ser diferente" ou similar, preparando o cliente para possíveis
+                      diferenças na avaliação.
                     </AlertDescription>
                   </Alert>
                 </div>

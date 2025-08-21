@@ -284,6 +284,26 @@ export default function TenantVehiclesManagement({ tenantId, isBlocked = false }
 
   const uniqueBrands = Array.from(new Set(vehicles.map((v) => v.marca))).sort()
 
+  // Helper function to format currency safely
+  const formatCurrency = (value?: number | null) => {
+    if (value === null || value === undefined) {
+      return "R$ 0,00"
+    }
+    const numValue = Number(value)
+    if (isNaN(numValue) || numValue === 0) {
+      return "R$ 0,00"
+    }
+    return `R$ ${numValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  }
+
+  // Helper function to display fuel type
+  const displayFuelType = (fuel?: string | null) => {
+    if (!fuel || fuel.trim() === "" || fuel === "null") {
+      return "Não informado"
+    }
+    return fuel
+  }
+
   // Paginação
   const indexOfLastVehicle = currentPage * vehiclesPerPage
   const indexOfFirstVehicle = indexOfLastVehicle - vehiclesPerPage
@@ -644,9 +664,9 @@ export default function TenantVehiclesManagement({ tenantId, isBlocked = false }
                     {vehicle.marca} {vehicle.modelo}
                   </TableCell>
                   <TableCell>{vehicle.ano}</TableCell>
-                  <TableCell>R$ {(vehicle.preco || 0).toLocaleString("pt-BR")}</TableCell>
-                  <TableCell>{vehicle.cor || "-"}</TableCell>
-                  <TableCell>{vehicle.combustivel || "-"}</TableCell>
+                  <TableCell className="font-medium text-green-600">{formatCurrency(vehicle.preco)}</TableCell>
+                  <TableCell>{vehicle.cor || "Não informado"}</TableCell>
+                  <TableCell>{displayFuelType(vehicle.combustivel)}</TableCell>
                   <TableCell>
                     <Badge variant={vehicle.ativo ? "default" : "secondary"}>
                       {vehicle.ativo ? "Ativo" : "Inativo"}

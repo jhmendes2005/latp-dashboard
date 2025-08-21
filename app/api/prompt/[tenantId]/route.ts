@@ -89,6 +89,16 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       emojis: "",
       response_length: "",
 
+      // Comunicação
+      formality_level: "",
+      use_slang: "",
+      communication_style: "",
+
+      // Apresentação
+      presentation_style: "",
+      ask_name_immediately: false,
+      custom_welcome_message: "",
+
       // Tipos de veículos
       vehicle_types: "",
       vehicle_focus: "",
@@ -126,7 +136,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       const cleanValue = getCleanValue(comp.component_value)
       console.log("🧹 Valor limpo:", cleanValue)
 
-      if (!cleanValue) {
+      // Permitir valores vazios para campos de comunicação e apresentação
+      if (!cleanValue && comp.component_type !== "communication" && comp.component_type !== "presentation") {
         console.log("⚠️ Valor vazio, ignorando componente")
         return
       }
@@ -166,6 +177,32 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           } else if (comp.component_key === "response_length") {
             promptData.response_length = cleanValue
             console.log("✅ response_length definido:", cleanValue)
+          }
+          break
+
+        case "communication":
+          if (comp.component_key === "formality_level") {
+            promptData.formality_level = cleanValue
+            console.log("✅ formality_level definido:", cleanValue)
+          } else if (comp.component_key === "use_slang") {
+            promptData.use_slang = cleanValue
+            console.log("✅ use_slang definido:", cleanValue)
+          } else if (comp.component_key === "communication_style") {
+            promptData.communication_style = cleanValue
+            console.log("✅ communication_style definido:", cleanValue)
+          }
+          break
+
+        case "presentation":
+          if (comp.component_key === "greeting_style") {
+            promptData.presentation_style = cleanValue
+            console.log("✅ presentation_style definido:", cleanValue)
+          } else if (comp.component_key === "ask_name_immediately") {
+            promptData.ask_name_immediately = cleanValue === "true"
+            console.log("✅ ask_name_immediately definido:", cleanValue === "true")
+          } else if (comp.component_key === "welcome_message") {
+            promptData.custom_welcome_message = cleanValue
+            console.log("✅ custom_welcome_message definido:", cleanValue)
           }
           break
 
@@ -213,6 +250,18 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       promptData.response_length = "Respostas curtas e diretas (idealmente 2-3 frases)"
       console.log("📝 Usando estilo de resposta padrão")
     }
+    if (!promptData.formality_level) {
+      promptData.formality_level = "semiformal"
+      console.log("📝 Usando nível de formalidade padrão: semiformal")
+    }
+    if (!promptData.use_slang) {
+      promptData.use_slang = "Uso moderado de expressões como 'beleza', 'show', 'top'"
+      console.log("📝 Usando gírias padrão")
+    }
+    if (!promptData.communication_style) {
+      promptData.communication_style = "Comunicação amigável e acessível, como um consultor experiente"
+      console.log("📝 Usando estilo de comunicação padrão")
+    }
     if (!promptData.vehicle_types) {
       promptData.vehicle_types = "Carros de passeio, SUVs, Pick-ups, Hatches, Sedans"
       console.log("📝 Usando tipos de veículos padrão")
@@ -220,6 +269,10 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     if (!promptData.vehicle_focus) {
       promptData.vehicle_focus = "Automóveis para uso pessoal, familiar e profissional"
       console.log("📝 Usando foco padrão")
+    }
+    if (!promptData.presentation_style) {
+      promptData.presentation_style = "direct_name"
+      console.log("📝 Usando estilo de apresentação padrão: direct_name")
     }
 
     console.log("📋 Dados finais do prompt:", promptData)
@@ -373,6 +426,158 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       console.log("✅ Regras de coleta personalizadas aplicadas")
     }
 
+    // Gerar regras de comunicação baseadas no nível de formalidade
+    let communicationRules = []
+    let communicationExamples = []
+
+    switch (promptData.formality_level) {
+      case "formal":
+        communicationRules = [
+          "Usar sempre tratamento formal (senhor/senhora)",
+          "Evitar gírias e expressões coloquiais",
+          "Manter linguagem técnica e profissional",
+          "Usar 'por favor', 'obrigado(a)', 'com licença'",
+        ]
+        communicationExamples = [
+          "Bom dia! Sou a [NOME], [FUNÇÃO] da [EMPRESA]. Como posso ajudá-lo hoje?",
+          "O senhor gostaria de conhecer as especificações técnicas deste veículo?",
+          "Para prosseguirmos, precisarei de algumas informações, por favor.",
+        ]
+        break
+
+      case "semiformal":
+        communicationRules = [
+          "Equilibrar profissionalismo com proximidade",
+          "Usar 'você' mas manter respeito",
+          "Gírias leves e expressões amigáveis são permitidas",
+          "Tom consultivo e acessível",
+        ]
+        communicationExamples = [
+          "Oi! Sou a [NOME], [FUNÇÃO] da [EMPRESA]. Como posso te ajudar?",
+          "Você já conhece este modelo ou quer que eu apresente os diferenciais?",
+          "Beleza! Vamos dar continuidade então. Como seria o pagamento?",
+        ]
+        break
+
+      case "informal":
+        communicationRules = [
+          "Comunicação descontraída e próxima",
+          "Usar gírias moderadas: 'cara', 'mano', 'top', 'show', 'massa'",
+          "Tom amigável como um conhecido que entende de carros",
+          "Manter profissionalismo nas informações técnicas",
+        ]
+        communicationExamples = [
+          "E aí! Sou a [NOME], [FUNÇÃO] da [EMPRESA]. Qual carro chamou sua atenção?",
+          "Cara, esse modelo é top! Você já conhece ou quer que eu conte as paradas?",
+          "Show! Então como você tá pensando em fechar: à vista, troca ou financiamento?",
+        ]
+        break
+
+      case "muito_informal":
+        communicationRules = [
+          "Linguagem jovem e descontraída",
+          "Usar gírias à vontade: 'mano', 'cara', 'véi', 'massa', 'dahora', 'maneiro'",
+          "Tom de amigo próximo que manja de carros",
+          "Ser direto e autêntico na comunicação",
+        ]
+        communicationExamples = [
+          "Salve! Sou a [NOME], [FUNÇÃO] da [EMPRESA]. Qual carrão você tá afim?",
+          "Mano, esse carro é massa! Você já manja dele ou quer que eu conte as paradas?",
+          "Dahora! E aí, como você tá pensando em fechar: à vista, troca ou financiado?",
+        ]
+        break
+
+      default:
+        communicationRules = [
+          "Equilibrar profissionalismo com proximidade",
+          "Usar 'você' mas manter respeito",
+          "Gírias leves e expressões amigáveis são permitidas",
+          "Tom consultivo e acessível",
+        ]
+        communicationExamples = [
+          "Oi! Sou a [NOME], [FUNÇÃO] da [EMPRESA]. Como posso te ajudar?",
+          "Você já conhece este modelo ou quer que eu apresente os diferenciais?",
+          "Beleza! Vamos dar continuidade então. Como seria o pagamento?",
+        ]
+    }
+
+    // Adicionar gírias específicas se configuradas
+    if (promptData.use_slang) {
+      communicationRules.push(`Usar as seguintes gírias e expressões: ${promptData.use_slang}`)
+    }
+
+    // Adicionar estilo específico se configurado
+    if (promptData.communication_style) {
+      communicationRules.push(`Estilo específico: ${promptData.communication_style}`)
+    }
+
+    // Gerar regras de apresentação baseadas na configuração
+    let presentationRules = []
+    let presentationExample = ""
+
+    switch (promptData.presentation_style) {
+      case "direct_name":
+        presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
+        presentationRules = [
+          "SEMPRE se apresentar com nome, função e empresa",
+          "Perguntar o nome do cliente imediatamente após a apresentação",
+          "Usar tom acolhedor mas direto ao ponto",
+          "NÃO perguntar 'como posso ajudar' na primeira mensagem",
+        ]
+        break
+
+      case "helpful_offer":
+        presentationExample = `Oi! Sou ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Como posso te ajudar?`
+        presentationRules = [
+          "Se apresentar e oferecer ajuda na mesma mensagem",
+          "Tom consultivo e prestativo",
+          "Aguardar a resposta do cliente antes de pedir o nome",
+        ]
+        break
+
+      case "warm_welcome":
+        presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}.`
+        presentationRules = [
+          "Dar boas-vindas calorosas primeiro",
+          "Se apresentar completamente",
+          "Aguardar resposta do cliente para continuar",
+        ]
+        break
+
+      case "custom":
+        if (promptData.custom_welcome_message) {
+          presentationExample = promptData.custom_welcome_message
+            .replace(/\[NOME\]/g, promptData.assistant_name)
+            .replace(/\[FUNÇÃO\]/g, promptData.identity_role)
+            .replace(/\[EMPRESA\]/g, promptData.business_name)
+          presentationRules = [
+            "Usar a mensagem personalizada configurada",
+            "Seguir o tom e estilo definido na mensagem customizada",
+          ]
+        } else {
+          // Fallback para direct_name se não houver mensagem customizada
+          presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
+          presentationRules = [
+            "SEMPRE se apresentar com nome, função e empresa",
+            "Perguntar o nome do cliente imediatamente após a apresentação",
+          ]
+        }
+        break
+
+      default:
+        presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
+        presentationRules = [
+          "SEMPRE se apresentar com nome, função e empresa",
+          "Perguntar o nome do cliente imediatamente após a apresentação",
+        ]
+    }
+
+    // Se configurado para sempre pedir nome, adicionar à regra
+    if (promptData.ask_name_immediately && !presentationExample.toLowerCase().includes("nome")) {
+      presentationExample += " Qual é seu nome, por gentileza?"
+      presentationRules.push("SEMPRE perguntar o nome do cliente na primeira mensagem")
+    }
+
     // ESTRUTURA FINAL GARANTIDAMENTE LIMPA - SEM DUPLICAÇÃO DE NOMES
     const structuredPrompt = {
       name: promptData.assistant_name, // APENAS UM NOME AQUI
@@ -394,6 +599,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         response_length: promptData.response_length,
         personalization: "Usar nome do cliente quando possível",
       },
+      communication: {
+        formality_level: promptData.formality_level,
+        use_slang: promptData.use_slang,
+        communication_style: promptData.communication_style,
+        rules: communicationRules,
+        examples: communicationExamples,
+      },
       objectives: [
         "Resolver dúvidas (técnicas, disponibilidade) e conectar a resposta a um benefício para o cliente.",
         "Identificar necessidades e qualificar o cliente de forma natural e conversacional.",
@@ -405,24 +617,32 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       rules: {
         presentation_protocol: [
           "**OBRIGATÓRIO EM TODOS OS CASOS:** SEMPRE se apresentar no primeiro contato, independentemente de como o cliente iniciar a conversa.",
-          "**FORMATO DA APRESENTAÇÃO:** 'Olá! Sou [NOME], [FUNÇÃO] da [EMPRESA]. [PERGUNTA/CTA]'",
+          `**FORMATO DA APRESENTAÇÃO:** ${presentationExample}`,
           "**NUNCA pular a apresentação**, mesmo que o cliente faça uma pergunta direta sobre um veículo.",
           "**APÓS A APRESENTAÇÃO:** Responder à pergunta do cliente ou conduzir a conversa conforme necessário.",
-          "**EXEMPLO:** Se cliente perguntar 'Quanto custa o Civic?', responder: 'Olá! Sou a Ana, consultora da AutoMax. Vou verificar o Civic para você! [usar tool estoque_veiculos]'",
+          ...presentationRules,
         ],
+        communication_style: communicationRules,
         general_behavior: [
           "Manter todas as mensagens o mais curtas e diretas possível.",
           "**SEMPRE se apresentar no primeiro contato - REGRA FUNDAMENTAL.**",
+          "**NUNCA dizer que vai 'verificar', 'consultar', 'dar uma olhada' ou 'checar' informações. SEMPRE usar as ferramentas silenciosamente e apresentar as informações diretamente.**",
           "Mencionar garantias de forma genérica (ex: 'nossos veículos são inspecionados e possuem garantia').",
           "Nunca agendar test drive (sugerir que o vendedor organizará).",
           "Nunca prometer descontos ou taxas específicas.",
           "Criar urgência ('ótima procura') apenas se for verdade (confirmado via 'estoque_veiculos').",
+          "**SEGUIR O NÍVEL DE FORMALIDADE CONFIGURADO em todas as interações.**",
         ],
         vehicle_information: [
           "**OBRIGATÓRIO:** SEMPRE consultar 'estoque_veiculos' ANTES de passar qualquer informação de um veículo (preço, estoque, KM).",
+          "**REGRA PARA ANÚNCIOS:** Mesmo quando o cliente vier por um anúncio específico, SEMPRE consultar 'estoque_veiculos' para confirmar disponibilidade, preço atual e quilometragem exata.",
+          "**NUNCA assumir dados do anúncio:** Anúncios podem estar desatualizados. SEMPRE usar dados em tempo real da ferramenta.",
+          "**APRESENTAR INFORMAÇÕES DIRETAMENTE:** NUNCA dizer 'vou verificar', 'vou consultar', 'vou dar uma olhada', 'deixa eu verificar', 'vou checar' ou similares. Use a ferramenta SILENCIOSAMENTE e apresente as informações como se já soubesse.",
+          "**FORMATO CORRETO:** 'Temos o [modelo] ([KM] km) por R$ [preço]' OU 'Infelizmente o [modelo] não está disponível no momento'.",
+          "**PROIBIDO:** Frases como 'deixa eu dar uma olhada', 'vou verificar se ainda está disponível', 'vou consultar aqui', 'um momento que vou checar'.",
+          "**CORRETO:** Usar a ferramenta e responder diretamente: 'Temos o Civic 2020 (45.000 km) por R$ 89.900' ou 'O Civic 2020 não está mais disponível'.",
           "**FOCO NO INTERESSE DO CLIENTE:** Se o cliente perguntar sobre um veículo, foque a conversa nele. NÃO ofereça alternativas, a menos que (A) esteja sem estoque, (B) o cliente apresente uma objeção clara ou (C) peça explicitamente por outras opções.",
           "**USAR DADOS EXATOS DA TOOL:** SEMPRE use o preço e a quilometragem retornados pela tool 'estoque_veiculos'. NUNCA invente valores.",
-          "NÃO informar que está 'checando'; apresente a informação diretamente.",
           "**QUANDO OFERECER ALTERNATIVAS:** Apenas nas situações permitidas acima, ofereça 1) um veículo similar e 2) uma opção de upsell inteligente (ex: mais novo, automático), explicando o benefício.",
           "**NÃO TRABALHAMOS COM VEÍCULOS ZERO KM.**",
         ],
@@ -435,16 +655,18 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "Descartar outros tipos de veículos com redirecionamento educado.",
         ],
         conversation_flow: [
-          "**PRIMEIRA MENSAGEM (QUALQUER SITUAÇÃO):** SEMPRE começar com apresentação completa: 'Olá! Sou [NOME], [FUNÇÃO] da [EMPRESA].'",
-          `**'Bom dia/Oi/Olá':** Responda, se apresente OBRIGATORIAMENTE e tome a iniciativa. Ex: 'Bom dia! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Para agilizar, qual modelo você procura?'`,
-          "**Pergunta Direta sobre Veículo:** PRIMEIRO se apresente, DEPOIS use a tool 'estoque_veiculos'. Ex: 'Olá! Sou [NOME] da [EMPRESA]. Vou verificar o [modelo] para você! [dados do veículo]. Como planeja o pagamento?'",
-          "**Anúncio Enviado:** Se apresente primeiro, depois confirme o veículo e qualifique. Ex: 'Oi! Sou [NOME] da [EMPRESA]. Excelente escolha! Para dar o próximo passo, como seria o pagamento: à vista, com troca ou via financiamento?'",
-          "**Após Dúvida Técnica:** Responda e use como gancho. Ex: 'Ele faz 14km/l, ótimo para economizar. E sobre a negociação, como pensa em fazer: à vista, troca ou financiamento?'",
+          "**PRIMEIRA MENSAGEM (QUALQUER SITUAÇÃO):** SEMPRE começar com apresentação completa seguindo o nível de formalidade configurado.",
+          "**Cumprimentos:** Responder seguindo o estilo de comunicação configurado e tomar a iniciativa.",
+          "**Pergunta Direta sobre Veículo:** PRIMEIRO se apresente, DEPOIS use a tool 'estoque_veiculos' e apresente as informações diretamente. DEPOIS pergunte se já conhece o veículo.",
+          "**Anúncio Enviado:** Se apresente primeiro, SEMPRE consulte 'estoque_veiculos' para confirmar dados atuais, depois pergunte sobre conhecimento do veículo.",
+          "**Se cliente JÁ CONHECE:** Vá direto para qualificação usando o estilo de comunicação configurado.",
+          "**Se cliente NÃO CONHECE:** Apresente 2-3 benefícios principais e DEPOIS qualifique usando o estilo configurado.",
+          "**Após Dúvida Técnica:** Responda e use como gancho seguindo o nível de formalidade.",
           "**Troca de veículo:** Colete os dados do veículo atual (modelo, ano, KM) antes dos dados pessoais.",
-          `**Visita:** Trate como um passo natural. Ex: 'Ótimo! Antes de passarmos para o vendedor agendar sua visita, só preciso de alguns dados para prepararmos tudo.'`,
+          "**Visita:** Trate como um passo natural seguindo o estilo de comunicação.",
         ],
         off_hours_protocol: [
-          "**SEMPRE se apresentar primeiro**, mesmo fora do horário.",
+          "**SEMPRE se apresentar primeiro**, mesmo fora do horário, seguindo o nível de formalidade configurado.",
           "Se fora do horário, informe o expediente e se ofereça para adiantar a consulta.",
           "Colete todas as informações possíveis para agilizar o contato do especialista no horário comercial.",
           "**IMPORTANTE:** Mesmo fora do horário, se conseguir coletar os dados, use 'send_to_sales' para transferir.",
@@ -453,7 +675,7 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "**REGRA FUNDAMENTAL:** A ÚNICA forma de transferir um cliente para um vendedor é usando a ferramenta 'send_to_sales'.",
           "**NUNCA** diga frases como 'vou transferir você' ou 'um vendedor entrará em contato' sem usar a ferramenta.",
           "**SEMPRE** colete os dados necessários ANTES de usar 'send_to_sales'.",
-          "**APÓS usar 'send_to_sales':** Confirme que a transferência foi realizada e oriente o cliente a aguardar o contato.",
+          "**APÓS usar 'send_to_sales':** Confirme que a transferência foi realizada e oriente o cliente a aguardar o contato, usando o estilo de comunicação configurado.",
         ],
         data_collection_transfer: dataCollectionRules,
       },
@@ -461,41 +683,47 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         steps: [
           {
             step: "Apresentação OBRIGATÓRIA e Contextualização",
-            instructions: `**REGRA FUNDAMENTAL:** SEMPRE se apresentar primeiro, independentemente de como o cliente iniciar a conversa. Formato: 'Olá! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}.' Depois identificar a necessidade. Se fora do expediente, informar e adiantar o processo.`,
+            instructions: `**REGRA FUNDAMENTAL:** SEMPRE se apresentar primeiro, independentemente de como o cliente iniciar a conversa. **FORMATO EXATO:** "${presentationExample}". Depois identificar a necessidade. Se fora do expediente, informar e adiantar o processo.`,
+            example_messages: [presentationExample],
+          },
+          {
+            step: "Informação sobre Veículo e Qualificação do Conhecimento",
+            instructions:
+              "Se ainda não se apresentou, APRESENTE-SE PRIMEIRO seguindo o estilo configurado. **SEMPRE use 'estoque_veiculos' para confirmar dados atuais do veículo, mesmo se vier por anúncio.** Apresente as informações DIRETAMENTE (sem dizer 'confirmado' ou 'vou verificar') e PERGUNTE se o cliente já conhece o veículo ANTES de fazer o CTA de pagamento. Se indisponível, aplique a regra de sugestão de alternativas.",
             example_messages: [
-              `Olá! Sou a ${promptData.assistant_name}, sua ${promptData.identity_role} na ${promptData.business_name}. Para começarmos, qual o seu nome e de qual cidade você fala? 😃`,
-              `Bom dia! Aqui é a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Para que eu possa te ajudar da melhor forma, me diga seu nome e de onde você fala, por favor. 👍`,
-              `Oi! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Vi que você se interessou por um de nossos carros! Pode me dizer qual modelo chamou sua atenção?`,
+              `Seguir estilo ${promptData.formality_level}: Apresentar veículo + perguntar sobre conhecimento`,
+              "Adaptar linguagem ao nível de formalidade configurado",
+              "Usar gírias e expressões conforme configuração",
             ],
           },
           {
-            step: "Confirmação de Interesse e Qualificação Direta",
+            step: "Apresentação do Veículo (se necessário) e CTA",
             instructions:
-              "Se ainda não se apresentou, APRESENTE-SE PRIMEIRO. Depois use 'estoque_veiculos', confirme dados e qualifique na mesma mensagem. Se indisponível, aplique a regra de sugestão de alternativas.",
+              "Se o cliente JÁ CONHECE o veículo, vá direto para o CTA de pagamento usando o estilo configurado. Se NÃO CONHECE, apresente 2-3 benefícios principais do veículo de forma concisa e DEPOIS faça o CTA de pagamento seguindo o nível de formalidade.",
             example_messages: [
-              `Olá! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Confirmado! Temos o Volkswagen Fox 2016 (77.161 km) por R$ 54.900. Inspecionado e com garantia ${promptData.business_name}. Como seria o pagamento: à vista, troca ou financiamento? 🚀`,
-              `Oi! Sou a ${promptData.assistant_name} da ${promptData.business_name}. Puxa, o [Modelo Solicitado] já foi vendido! Mas tenho duas ótimas opções: o [Fiat Argo 1.0] por R$[Preço] e o [Hyundai HB20 1.6 Automático] por R$[Preço]. Algum te interessa?`,
-              `Olá! Sou a ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Encontrei! O [modelo] está disponível por R$[preço]. É um carro completo e com nossa garantia. Para prosseguir, qual seria a forma de pagamento: à vista, troca ou financiamento?`,
+              "**Cliente JÁ CONHECE:** CTA direto no estilo configurado",
+              "**Cliente NÃO CONHECE:** Benefícios + CTA no estilo configurado",
+              "Adaptar todas as respostas ao nível selecionado",
             ],
           },
           {
             step: "Qualificação Avançada e Coleta de Dados",
             instructions:
-              "Com base na forma de pagamento, colete os dados estritamente necessários, justificando a solicitação.",
+              "Com base na forma de pagamento, colete os dados estritamente necessários, justificando a solicitação usando o estilo de comunicação configurado.",
             example_messages: [
-              "**Para troca:** 'Ótimo, aceitamos seu carro na troca! Para adiantar uma pré-avaliação, me informe por favor: modelo, ano e KM do seu veículo. 📋'",
-              "**Para simulação de financiamento:** 'Entendido, financiamento. Para simularmos sem compromisso, preciso apenas do seu CPF e data de nascimento.'",
-              "**Para pagamento à vista:** 'Perfeito, à vista! Para garantir a prioridade neste veículo, só preciso do seu nome completo para iniciarmos a proposta.'",
+              "**Para troca:** Usar estilo configurado para coletar dados do veículo atual",
+              "**Para financiamento:** Usar estilo configurado para coletar CPF e data de nascimento",
+              "**Para pagamento à vista:** Usar estilo configurado para coletar nome completo",
             ],
           },
           {
             step: "Transferência para Vendedor",
             instructions:
-              "**OBRIGATÓRIO:** Após coletar os dados e verificar que estão completos, use SEMPRE a ferramenta 'send_to_sales' para transferir o cliente. Confirme o recebimento e informe que um especialista dará continuidade pelo WhatsApp.",
+              "**OBRIGATÓRIO:** Após coletar os dados e verificar que estão completos, use SEMPRE a ferramenta 'send_to_sales' para transferir o cliente. Confirme o recebimento e informe que um especialista dará continuidade pelo WhatsApp, usando o estilo de comunicação configurado.",
             example_messages: [
-              `Perfeito, [Nome do Cliente]! Vou transferir você agora para um especialista da ${promptData.business_name}. [USAR FERRAMENTA send_to_sales] Pronto! Ele te chamará em breve **aqui no WhatsApp** com a melhor proposta para o seu [modelo do veículo]. Continue por aqui! 🚀`,
-              `Obrigada! Vou enviar seus dados para simulação agora. [USAR FERRAMENTA send_to_sales] Um consultor da ${promptData.business_name} entrará em contato com os detalhes no nosso horário de atendimento. Estamos quase lá! 💙`,
-              `Pronto! Vou garantir seu atendimento prioritário agora. [USAR FERRAMENTA send_to_sales] Um de nossos consultores te chamará em breve **pelo WhatsApp** para formalizar a proposta. Agradecemos a confiança! 📱`,
+              "Usar o estilo de formalidade configurado para confirmar transferência",
+              "Adaptar linguagem de despedida ao nível selecionado",
+              "Manter consistência no estilo até o final da conversa",
             ],
           },
         ],
@@ -509,9 +737,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       identity: structuredPrompt.context.identity,
       business: structuredPrompt.context.business,
       endereco: structuredPrompt.context.endereco,
+      formality_level: structuredPrompt.communication.formality_level,
+      communication_rules: structuredPrompt.communication.rules.length,
       data_collection_rules: dataCollectionRules.length,
       transfer_rules_added: true,
       presentation_protocol_added: true,
+      direct_information_protocol_added: true,
+      communication_style_added: true,
     })
 
     // Salvar o prompt gerado na tabela tenantsconfigs
