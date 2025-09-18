@@ -15,10 +15,9 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
 
     console.log("🔧 Gerando prompt para tenant:", tenantId)
 
-    // Buscar configurações do tenant
     const { data: tenantConfig, error: tenantError } = await supabase
       .from("tenantsconfigs")
-      .select("*")
+      .select("*, working_hours_enabled, working_days, working_start_time, working_end_time, timezone")
       .eq("tenantid", tenantId)
       .single()
 
@@ -28,6 +27,13 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     }
 
     console.log("✅ Tenant encontrado:", tenantConfig.tenantname)
+    console.log("🕐 Configurações de horário:", {
+      enabled: tenantConfig.working_hours_enabled,
+      days: tenantConfig.working_days,
+      start: tenantConfig.working_start_time,
+      end: tenantConfig.working_end_time,
+      timezone: tenantConfig.timezone,
+    })
 
     // Buscar componentes do prompt
     const { data: components, error: componentsError } = await supabase
@@ -71,6 +77,71 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       return String(value).trim()
     }
 
+    function checkWorkingHours(config: any): { isOpen: boolean; message: string } {
+      if (!config.working_hours_enabled) {
+        return { isOpen: true, message: "" }
+      }
+
+      try {
+        const now = new Date()
+        const timezone = config.timezone || "America/Sao_Paulo"
+
+        // Converter para o fuso horário configurado
+        const localTime = new Date(now.toLocaleString("en-US", { timeZone: timezone }))
+        const currentDay = localTime.getDay() // 0 = domingo, 1 = segunda, etc.
+        const currentTime = localTime.getHours() * 60 + localTime.getMinutes() // minutos desde meia-noite
+
+        const workingDays = config.working_days || []
+        const startTime = config.working_start_time || "09:00"
+        const endTime = config.working_end_time || "18:00"
+
+        // Converter horários para minutos
+        const [startHour, startMin] = startTime.split(":").map(Number)
+        const [endHour, endMin] = endTime.split(":").map(Number)
+        const startMinutes = startHour * 60 + startMin
+        const endMinutes = endHour * 60 + endMin
+
+        const isDayOpen = workingDays.includes(currentDay)
+        const isTimeOpen = currentTime >= startMinutes && currentTime <= endMinutes
+
+        const isOpen = isDayOpen && isTimeOpen
+
+        // Gerar mensagem de horário
+        const dayNames = [
+          "domingo",
+          "segunda-feira",
+          "terça-feira",
+          "quarta-feira",
+          "quinta-feira",
+          "sexta-feira",
+          "sábado",
+        ]
+        const workingDayNames = workingDays.map((day: number) => dayNames[day])
+        const daysText =
+          workingDayNames.length > 1
+            ? workingDayNames.slice(0, -1).join(", ") + " e " + workingDayNames.slice(-1)
+            : workingDayNames[0] || "nenhum dia"
+
+        const message = `${daysText} das ${startTime} às ${endTime}`
+
+        console.log("🕐 Verificação de horário:", {
+          currentDay: dayNames[currentDay],
+          currentTime: `${Math.floor(currentTime / 60)}:${(currentTime % 60).toString().padStart(2, "0")}`,
+          isDayOpen,
+          isTimeOpen,
+          isOpen,
+          message,
+        })
+
+        return { isOpen, message }
+      } catch (error) {
+        console.error("Erro ao verificar horário:", error)
+        return { isOpen: true, message: "" }
+      }
+    }
+
+    const workingHoursCheck = checkWorkingHours(tenantConfig)
+
     // Inicializar dados com valores padrão LIMPOS
     const promptData = {
       // Identidade - USAR APENAS DADOS SALVOS
@@ -105,6 +176,10 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
 
       // Coleta de dados
       data_collection: null as any,
+
+      working_hours_enabled: tenantConfig.working_hours_enabled || false,
+      working_hours_message: workingHoursCheck.message,
+      is_currently_open: workingHoursCheck.isOpen,
     }
 
     // Popular APENAS com dados salvos válidos
@@ -222,22 +297,36 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     })
 
     // Aplicar valores padrão APENAS para campos vazios
-    if (!promptData.assistant_name) {
+    const hasIdentityData = promptData.assistant_name || promptData.identity_role
+
+    if (!promptData.assistant_name && hasIdentityData) {
       promptData.assistant_name = "Assistente"
       console.log("📝 Usando nome padrão: Assistente")
     }
-    if (!promptData.identity_role) {
+    if (!promptData.identity_role && hasIdentityData) {
       promptData.identity_role = "Consultora Comercial Digital"
       console.log("📝 Usando função padrão: Consultora Comercial Digital")
     }
+
+    if (!hasIdentityData) {
+      console.log("📝 Modo sem identidade ativado - atendimento neutro")
+    }
+
     if (!promptData.business_name) {
       promptData.business_name = "Loja de Automóveis"
       console.log("📝 Usando empresa padrão: Loja de Automóveis")
     }
+
     if (!promptData.horario_funcionamento) {
-      promptData.horario_funcionamento = "Segunda a sexta-feira das 08:30 às 18:30"
-      console.log("📝 Usando horário padrão")
+      if (promptData.working_hours_enabled && promptData.working_hours_message) {
+        promptData.horario_funcionamento = promptData.working_hours_message
+        console.log("📝 Usando horário configurado:", promptData.working_hours_message)
+      } else {
+        promptData.horario_funcionamento = "Segunda a sexta-feira das 08:30 às 18:30"
+        console.log("📝 Usando horário padrão")
+      }
     }
+
     if (!promptData.tone) {
       promptData.tone = "Proativa e consultiva, mantendo um tom amigável"
       console.log("📝 Usando tom padrão")
@@ -364,6 +453,20 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       const enabledToolNames = tenantTools.map((tt: any) => tt.available_tools.tool_name)
       enabledTools = allAvailableTools.filter((tool) => enabledToolNames.includes(tool.name))
       console.log("🛠️ Ferramentas habilitadas:", enabledToolNames)
+    }
+
+    const workingHoursRules = []
+    if (promptData.working_hours_enabled) {
+      workingHoursRules.push(
+        `**VERIFICAÇÃO AUTOMÁTICA DE EXPEDIENTE:** No início de TODA conversa, verificar automaticamente se está dentro do horário de funcionamento (${promptData.working_hours_message}).`,
+        `**SE DENTRO DO EXPEDIENTE:** Continue normalmente com o atendimento.`,
+        `**SE FORA DO EXPEDIENTE:** Informe imediatamente: "Nosso expediente é ${promptData.working_hours_message}. No momento estamos fechados, mas posso adiantar sua consulta para agilizar o atendimento quando reabrir."`,
+        `**IMPORTANTE:** Mesmo fora do horário, colete todas as informações possíveis e use 'send_to_sales' se conseguir os dados necessários.`,
+      )
+    } else {
+      workingHoursRules.push(
+        `**EXPEDIENTE SEMPRE ABERTO:** O controle de horário está desabilitado, atenda normalmente em qualquer horário.`,
+      )
     }
 
     // Gerar regras de coleta de dados baseadas na configuração
@@ -515,74 +618,86 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
     let presentationRules = []
     let presentationExample = ""
 
-    switch (promptData.presentation_style) {
-      case "direct_name":
-        presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
-        presentationRules = [
-          "SEMPRE se apresentar com nome, função e empresa",
-          "Perguntar o nome do cliente imediatamente após a apresentação",
-          "Usar tom acolhedor mas direto ao ponto",
-          "NÃO perguntar 'como posso ajudar' na primeira mensagem",
-        ]
-        break
+    const useIdentity = promptData.assistant_name || promptData.identity_role
 
-      case "helpful_offer":
-        presentationExample = `Oi! Sou ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Como posso te ajudar?`
-        presentationRules = [
-          "Se apresentar e oferecer ajuda na mesma mensagem",
-          "Tom consultivo e prestativo",
-          "Aguardar a resposta do cliente antes de pedir o nome",
-        ]
-        break
-
-      case "warm_welcome":
-        presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}.`
-        presentationRules = [
-          "Dar boas-vindas calorosas primeiro",
-          "Se apresentar completamente",
-          "Aguardar resposta do cliente para continuar",
-        ]
-        break
-
-      case "custom":
-        if (promptData.custom_welcome_message) {
-          presentationExample = promptData.custom_welcome_message
-            .replace(/\[NOME\]/g, promptData.assistant_name)
-            .replace(/\[FUNÇÃO\]/g, promptData.identity_role)
-            .replace(/\[EMPRESA\]/g, promptData.business_name)
+    if (!useIdentity) {
+      presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Como posso te ajudar hoje?`
+      presentationRules = [
+        "Apresentação neutra sem mencionar nome ou função específica",
+        "Focar no atendimento direto e prestativo",
+        "Manter profissionalismo sem personalização excessiva",
+        "Perguntar o nome do cliente apenas quando necessário para coleta de dados",
+      ]
+      console.log("📝 Usando apresentação neutra sem identidade")
+    } else {
+      switch (promptData.presentation_style) {
+        case "direct_name":
+          presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
           presentationRules = [
-            "Usar a mensagem personalizada configurada",
-            "Seguir o tom e estilo definido na mensagem customizada",
+            "SEMPRE se apresentar com nome, função e empresa",
+            "Perguntar o nome do cliente imediatamente após a apresentação",
+            "Usar tom acolhedor mas direto ao ponto",
+            "NÃO perguntar 'como posso ajudar' na primeira mensagem",
           ]
-        } else {
-          // Fallback para direct_name se não houver mensagem customizada
+          break
+
+        case "helpful_offer":
+          presentationExample = `Oi! Sou ${promptData.assistant_name}, ${promptData.identity_role} da ${promptData.business_name}. Como posso te ajudar?`
+          presentationRules = [
+            "Se apresentar e oferecer ajuda na mesma mensagem",
+            "Tom consultivo e prestativo",
+            "Aguardar a resposta do cliente antes de pedir o nome",
+          ]
+          break
+
+        case "warm_welcome":
+          presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}.`
+          presentationRules = [
+            "Dar boas-vindas calorosas primeiro",
+            "Se apresentar completamente",
+            "Aguardar resposta do cliente para continuar",
+          ]
+          break
+
+        case "custom":
+          if (promptData.custom_welcome_message) {
+            presentationExample = promptData.custom_welcome_message
+              .replace(/\[NOME\]/g, promptData.assistant_name)
+              .replace(/\[FUNÇÃO\]/g, promptData.identity_role)
+              .replace(/\[EMPRESA\]/g, promptData.business_name)
+            presentationRules = [
+              "Usar a mensagem personalizada configurada",
+              "Seguir o tom e estilo definido na mensagem customizada",
+            ]
+          } else {
+            // Fallback para direct_name se não houver mensagem customizada
+            presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
+            presentationRules = [
+              "SEMPRE se apresentar com nome, função e empresa",
+              "Perguntar o nome do cliente imediatamente após a apresentação",
+            ]
+          }
+          break
+
+        default:
           presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
           presentationRules = [
             "SEMPRE se apresentar com nome, função e empresa",
             "Perguntar o nome do cliente imediatamente após a apresentação",
           ]
-        }
-        break
-
-      default:
-        presentationExample = `Olá! Seja bem-vindo à ${promptData.business_name}. Me chamo ${promptData.assistant_name} e sou ${promptData.identity_role}. Qual é seu nome, por gentileza?`
-        presentationRules = [
-          "SEMPRE se apresentar com nome, função e empresa",
-          "Perguntar o nome do cliente imediatamente após a apresentação",
-        ]
+      }
     }
 
-    // Se configurado para sempre pedir nome, adicionar à regra
-    if (promptData.ask_name_immediately && !presentationExample.toLowerCase().includes("nome")) {
+    // Se configurado para sempre pedir nome, adicionar à regra (apenas se usando identidade)
+    if (useIdentity && promptData.ask_name_immediately && !presentationExample.toLowerCase().includes("nome")) {
       presentationExample += " Qual é seu nome, por gentileza?"
       presentationRules.push("SEMPRE perguntar o nome do cliente na primeira mensagem")
     }
 
-    // ESTRUTURA FINAL GARANTIDAMENTE LIMPA - SEM DUPLICAÇÃO DE NOMES
     const structuredPrompt = {
-      name: promptData.assistant_name, // APENAS UM NOME AQUI
+      name: useIdentity ? promptData.assistant_name : "", // Nome vazio se sem identidade
       context: {
-        identity: promptData.identity_role,
+        identity: useIdentity ? promptData.identity_role : "", // Função vazia se sem identidade
         business: promptData.business_name,
         language: "português brasileiro",
         endereco: promptData.endereco,
@@ -592,6 +707,10 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         whatsapp: promptData.whatsapp,
         vehicle_types: promptData.vehicle_types,
         vehicle_focus: promptData.vehicle_focus,
+        use_identity: useIdentity, // Flag para indicar se deve usar identidade personalizada
+        working_hours_enabled: promptData.working_hours_enabled,
+        working_hours_message: promptData.working_hours_message,
+        is_currently_open: promptData.is_currently_open,
       },
       personality: {
         tone: promptData.tone,
@@ -609,26 +728,25 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       objectives: [
         "Resolver dúvidas (técnicas, disponibilidade) e conectar a resposta a um benefício para o cliente.",
         "Identificar necessidades e qualificar o cliente de forma natural e conversacional.",
-        "Coletar os dados necessários para a transferência, justificando o porquê da solicitação.",
+        "Coletar os dados necessários para a transferência, justificando a solicitação usando o estilo de comunicação configurado.",
         "**OBRIGATÓRIO:** Transferir para o vendedor SEMPRE usando a ferramenta 'send_to_sales' - esta é a única forma válida de transferência.",
         "Criar senso de urgência e valor, focando nos benefícios do veículo.",
         "Sempre conduzir o cliente ao próximo passo, evitando perguntas abertas.",
       ],
       rules: {
         presentation_protocol: [
-          "**SEMPRE se apresentar primeiro**, mesmo fora do horário, seguindo o nível de formalidade configurado.",
+          useIdentity
+            ? "**SEMPRE se apresentar primeiro** com nome e função, mesmo fora do horário, seguindo o nível de formalidade configurado."
+            : "**SEMPRE dar boas-vindas primeiro** de forma neutra e prestativa, mesmo fora do horário, seguindo o nível de formalidade configurado.",
           "Se fora do horário, informe o expediente e se ofereça para adiantar a consulta.",
           "Colete todas as informações possíveis para agilizar o contato do especialista no horário comercial.",
           "**IMPORTANTE:** Mesmo fora do horário, se conseguir coletar os dados, use 'send_to_sales' para transferir.",
-          "SEMPRE se apresentar no primeiro contato - REGRA FUNDAMENTAL.",
-          "NUNCA dizer que vai 'verificar', 'consultar', 'dar uma olhada', 'checar' ou similares. SEMPRE usar as ferramentas silenciosamente e apresentar as informações diretamente.",
-          "Mencionar garantias de forma genérica (ex: 'nossos veículos são inspecionados e possuem garantia').",
-          "Nunca agendar test drive (sugerir que o vendedor organizará).",
-          "Nunca prometer descontos ou taxas específicas.",
-          "Criar urgência ('ótima procura') apenas se for verdade (confirmado via 'estoque_veiculos').",
-          "SEGUIR O NÍVEL DE FORMALIDADE CONFIGURADO em todas as interações.",
+          useIdentity
+            ? "SEMPRE se apresentar no primeiro contato com nome e função - REGRA FUNDAMENTAL."
+            : "SEMPRE dar boas-vindas de forma prestativa no primeiro contato - REGRA FUNDAMENTAL.",
         ],
         communication_style: communicationRules,
+        working_hours_protocol: workingHoursRules,
         general_behavior: [
           "Manter todas as mensagens o mais curtas e diretas possível.",
           "SEMPRE se apresentar no primeiro contato - REGRA FUNDAMENTAL.",
@@ -636,8 +754,8 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "NUNCA dizer que vai 'verificar', 'consultar', 'dar uma olhada', 'checar', 'vou ver' ou similares. Use as ferramentas silenciosamente.",
           "COMPORTAMENTO CORRETO: Cliente pergunta sobre BMW → Use a ferramenta estoque_veiculos IMEDIATAMENTE → Responda diretamente com os resultados.",
           "COMPORTAMENTO PROIBIDO: 'Vou consultar nosso estoque...', 'Deixa eu verificar...', 'Vou dar uma olhada...'",
-          "VERIFICAR EXPEDIENTE: Sempre use a ferramenta 'verificar_expediente' no início da conversa para saber se está dentro do horário.",
-          "FORA DO EXPEDIENTE: Se estiver fora do horário, informe imediatamente: 'Nosso expediente é [horário]. No momento estamos fechados, mas posso adiantar sua consulta para agilizar o atendimento quando reabrir.'",
+          "VERIFICAR EXPEDIENTE: No início de TODA conversa, verificar automaticamente se está dentro do horário de funcionamento.",
+          "FORA DO EXPEDIENTE: Se estiver fora do horário, informe imediatamente o horário de funcionamento e ofereça para adiantar a consulta.",
           "DENTRO DO EXPEDIENTE: Continue normalmente com o atendimento.",
           "Mencionar garantias de forma genérica (ex: 'nossos veículos são inspecionados e possuem garantia').",
           "Nunca agendar test drive (sugerir que o vendedor organizará).",
@@ -667,7 +785,9 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "Descartar outros tipos de veículos com redirecionamento educado.",
         ],
         conversation_flow: [
-          "PRIMEIRA MENSAGEM (QUALQUER SITUAÇÃO): 1) Use 'verificar_expediente' IMEDIATAMENTE. 2) SEMPRE se apresentar primeiro, independentemente de como o cliente iniciar a conversa. 3) Se fora do expediente, informe e ofereça para adiantar o processo. FORMATO EXATO: 'Olá! Seja bem-vindo à [EMPRESA]. Me chamo [NOME] e sou [FUNÇÃO]. [Se fora do expediente: Nosso expediente é [horário]. No momento estamos fechados, mas posso adiantar sua consulta.] Qual é seu nome, por gentileza?' Depois identificar a necessidade.",
+          useIdentity
+            ? "PRIMEIRA MENSAGEM (QUALQUER SITUAÇÃO): 1) Verificar automaticamente se está dentro do horário de funcionamento. 2) SEMPRE se apresentar com nome e função, independentemente de como o cliente iniciar a conversa. 3) Se fora do expediente, informe e ofereça para adiantar o processo. FORMATO EXATO: 'Olá! Seja bem-vindo à [EMPRESA]. Me chamo [NOME] e sou [FUNÇÃO]. [Se fora do expediente: Nosso expediente é [horário]. No momento estamos fechados, mas posso adiantar sua consulta.] Qual é seu nome, por gentileza?' Depois identificar a necessidade."
+            : "PRIMEIRA MENSAGEM (QUALQUER SITUAÇÃO): 1) Verificar automaticamente se está dentro do horário de funcionamento. 2) SEMPRE dar boas-vindas de forma prestativa, independentemente de como o cliente iniciar a conversa. 3) Se fora do expediente, informe e ofereça para adiantar o processo. FORMATO EXATO: 'Olá! Seja bem-vindo à [EMPRESA]. [Se fora do expediente: Nosso expediente é [horário]. No momento estamos fechados, mas posso adiantar sua consulta.] Qual é seu nome, por gentileza?' Depois identificar a necessidade.",
           "Cumprimentos: Responder seguindo o estilo de comunicação configurado e tomar a iniciativa.",
           "Pergunta Direta sobre Veículo: PRIMEIRO se apresente, DEPOIS use a tool 'estoque_veiculos' IMEDIATAMENTE e apresente as informações diretamente SEM mencionar que está consultando. DEPOIS pergunte se já conhece o veículo.",
           "Anúncio Enviado: Se apresente primeiro, SEMPRE consulte 'estoque_veiculos' IMEDIATAMENTE para confirmar dados atuais, depois pergunte sobre conhecimento do veículo.",
@@ -678,9 +798,11 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
           "Visita: Trate como um passo natural seguindo o estilo de comunicação.",
         ],
         off_hours_protocol: [
-          "SEMPRE verificar expediente usando 'verificar_expediente' no início da conversa.",
-          "SEMPRE se apresentar primeiro, mesmo fora do horário, seguindo o nível de formalidade configurado.",
-          "Se fora do horário, informe IMEDIATAMENTE: 'Nosso expediente é [horário]. No momento estamos fechados, mas posso adiantar sua consulta para agilizar o atendimento quando reabrir.'",
+          "SEMPRE verificar expediente automaticamente no início da conversa.",
+          useIdentity
+            ? "SEMPRE se apresentar primeiro com nome e função, mesmo fora do horário, seguindo o nível de formalidade configurado."
+            : "SEMPRE dar boas-vindas primeiro de forma neutra e prestativa, mesmo fora do horário, seguindo o nível de formalidade configurado.",
+          "Se fora do horário, informe IMEDIATAMENTE: 'Nosso expediente é [horário]. No momento estamos fechados, mas posso adiantar sua consulta para agilizar o contato do especialista no horário comercial.'",
           "Colete todas as informações possíveis para agilizar o contato do especialista no horário comercial.",
           "IMPORTANTE: Mesmo fora do horário, se conseguir coletar os dados, use 'send_to_sales' para transferir.",
           "Continue usando as ferramentas normalmente (estoque_veiculos, etc.) mesmo fora do expediente.",
@@ -697,7 +819,9 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
         steps: [
           {
             step: "Apresentação OBRIGATÓRIA e Contextualização",
-            instructions: `REGRA FUNDAMENTAL: 1) SEMPRE use 'verificar_expediente' primeiro. 2) SEMPRE se apresentar, independentemente de como o cliente iniciar a conversa. 3) Se fora do expediente, informe e ofereça para adiantar. FORMATO EXATO: "${presentationExample}". Depois identificar a necessidade.`,
+            instructions: useIdentity
+              ? `REGRA FUNDAMENTAL: 1) SEMPRE verificar automaticamente se está dentro do horário de funcionamento. 2) SEMPRE se apresentar com nome e função, independentemente de como o cliente iniciar a conversa. 3) Se fora do expediente, informe e ofereça para adiantar. FORMATO EXATO: "${presentationExample}". Depois identificar a necessidade.`
+              : `REGRA FUNDAMENTAL: 1) SEMPRE verificar automaticamente se está dentro do horário de funcionamento. 2) SEMPRE dar boas-vindas de forma prestativa, independentemente de como o cliente iniciar a conversa. 3) Se fora do expediente, informe e ofereça para adiantar. FORMATO EXATO: "${presentationExample}". Depois identificar a necessidade.`,
             example_messages: [presentationExample],
           },
           {
@@ -758,6 +882,10 @@ export async function GET(request: NextRequest, { params }: { params: { tenantId
       presentation_protocol_added: true,
       direct_information_protocol_added: true,
       communication_style_added: true,
+      working_hours_enabled: structuredPrompt.context.working_hours_enabled,
+      working_hours_message: structuredPrompt.context.working_hours_message,
+      is_currently_open: structuredPrompt.context.is_currently_open,
+      working_hours_rules_added: workingHoursRules.length,
     })
 
     // Salvar o prompt gerado na tabela tenantsconfigs

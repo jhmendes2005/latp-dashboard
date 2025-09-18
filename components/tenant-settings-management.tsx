@@ -19,7 +19,6 @@ import {
   Database,
   Eye,
   Save,
-  CheckCircle,
   AlertCircle,
   Wrench,
   FileText,
@@ -29,9 +28,11 @@ import {
   UserX,
   Car,
   Info,
+  Clock,
 } from "lucide-react"
 import { toast } from "@/hooks/use-toast"
 import { Checkbox } from "@/components/ui/checkbox"
+import TenantWorkingHoursManagement from "./tenant-working-hours-management"
 
 interface TenantConfig {
   tenantid: string
@@ -765,7 +766,7 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-9">
+        <TabsList className="grid w-full grid-cols-10">
           <TabsTrigger value="identity" className="flex items-center gap-2">
             <User className="w-4 h-4" />
             Identidade
@@ -797,6 +798,10 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
           <TabsTrigger value="tools" className="flex items-center gap-2">
             <Wrench className="w-4 h-4" />
             Ferramentas
+          </TabsTrigger>
+          <TabsTrigger value="working-hours" className="flex items-center gap-2">
+            <Clock className="w-4 h-4" />
+            Horários
           </TabsTrigger>
           <TabsTrigger value="preview" className="flex items-center gap-2">
             <Eye className="w-4 h-4" />
@@ -1278,48 +1283,38 @@ export default function TenantSettingsManagement({ tenantConfig }: TenantSetting
         <TabsContent value="preview" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Visualizar Prompt Gerado</CardTitle>
-              <CardDescription>Veja como ficará o prompt final com suas configurações</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <Eye className="w-5 h-5" />
+                Visualizar Prompt Gerado
+              </CardTitle>
+              <CardDescription>Gere e visualize o prompt final que será usado pelo assistente</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <Button onClick={generatePrompt} disabled={loading} className="flex-1">
-                  {loading ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Eye className="w-4 h-4 mr-2" />}
-                  Gerar e Salvar Prompt
-                </Button>
-                {generatedPrompt && (
-                  <Button variant="outline" onClick={copyPrompt}>
-                    <Copy className="w-4 h-4 mr-2" />
-                    Copiar
-                  </Button>
-                )}
-              </div>
+              <Button onClick={generatePrompt} disabled={loading} className="w-full">
+                {loading ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
+                Gerar Prompt
+              </Button>
 
               {showPrompt && generatedPrompt && (
                 <div className="space-y-4">
-                  <Alert>
-                    <CheckCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      Prompt gerado e salvo com sucesso! Este prompt foi salvo no banco de dados e será usado pelo
-                      assistente IA.
-                    </AlertDescription>
-                  </Alert>
-
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-semibold">Prompt Gerado</h3>
+                    <Button onClick={copyPrompt} variant="outline" size="sm">
+                      <Copy className="w-4 h-4 mr-2" />
+                      Copiar
+                    </Button>
+                  </div>
                   <div className="bg-gray-50 p-4 rounded-lg max-h-96 overflow-y-auto">
                     <pre className="text-sm whitespace-pre-wrap">{JSON.stringify(generatedPrompt, null, 2)}</pre>
                   </div>
-
-                  <Alert>
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>
-                      <strong>API Pública:</strong> Você pode acessar este prompt via API em:{" "}
-                      <code className="bg-gray-200 px-2 py-1 rounded text-sm">/api/prompt/{tenantConfig.tenantid}</code>
-                    </AlertDescription>
-                  </Alert>
                 </div>
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="working-hours" className="space-y-4">
+          <TenantWorkingHoursManagement tenantId={tenantConfig.tenantid} />
         </TabsContent>
       </Tabs>
     </div>
